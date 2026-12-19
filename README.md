@@ -14,25 +14,20 @@ Free external services may be considered, but connectivity must not be assumed t
 - Clients communicate only with the host. Client-to-client connections and messaging are not part of the design.
 - The host application is authoritative for the shared game state. It validates client actions, applies them through its game Core, and distributes the resulting information.
 - Each application keeps its own game Core. The networking layer transports only the information needed by those Cores; it does not implement Napoleon rules, CPU strategy, or game progression.
+- A host-side PeerConnection is maintained for each connected client; the host manages up to four connections and each client manages one.
 - Send private information, such as a player's hand, only to the intended recipient.
 - If the host disconnects or terminates, the current game ends. Host migration and mid-game recovery are out of scope for the initial version.
 - Support one host and up to four clients (five players total).
 
-## Candidate libraries
+## Candidate library
 
-### libdatachannel
+### libdatachannel (preferred proof-of-concept candidate)
 - Repository: https://github.com/paullouisageneau/libdatachannel
-- Primary candidate for Windows and Android connectivity using WebRTC Data Channels, ICE/STUN, and encrypted transport.
-- Provides the transport and connectivity mechanisms, but not Napoleon-specific room/player management, message schemas, authoritative game logic, or application-level recovery.
+- C++17 WebRTC Data Channels with Windows and Android support, ICE/STUN/TURN, and DTLS.
+- The first experiment will validate libdatachannel alone; yojimbo is not planned for the initial proof of concept.
+- The library does not provide Napoleon-specific room/player management or a hosted signaling/rendezvous service.
 - TURN relay may be required for some network combinations; a free relay service is not guaranteed.
-
-### yojimbo
-- Repository: https://github.com/mas-bandwidth/yojimbo
-- C++ client/server game-networking library; retained as a comparison candidate, not part of the initial implementation plan.
-- Android build compatibility and the complete internet connectivity path require validation.
-- Does not itself solve NAT traversal or provide a relay service.
-
-No candidate is integrated or approved for production use at this stage. The current preferred direction is to validate libdatachannel alone before considering additional networking libraries.
+- Detailed findings and remaining questions: [docs/LIBDATACHANNEL_RESEARCH.md](docs/LIBDATACHANNEL_RESEARCH.md).
 
 ## Responsibilities
 
@@ -51,14 +46,14 @@ No candidate is integrated or approved for production use at this stage. The cur
 - Handle game-level event identifiers, duplicate actions, and state synchronization.
 
 ## Validation plan
-1. Build and run a minimal Windows-to-Windows host/client connection probe.
-2. Validate one host with multiple independent client connections; confirm there is no client-to-client traffic.
-3. Validate host-authoritative messaging and host-disconnect termination behavior.
-4. Build the Android client with the Android NDK and test Windows-host/Android-client interoperability, then test the reverse host direction.
-5. Exercise a five-player session (one host and four clients), including client disconnects and host termination.
+1. Pin an upstream release/commit and record dependency revisions and license notices.
+2. Build a minimal Windows x64 DataChannel echo pair using two processes.
+3. Validate one host with multiple independent client connections; confirm there is no client-to-client traffic.
+4. Build the Android client with the Android NDK/JNI and test Windows-host/Android-client interoperability, then test the reverse host direction.
+5. Exercise a five-player session, including client disconnects and host termination.
 6. Test internet connectivity across different networks, including ICE candidate exchange and cases where a TURN relay is needed.
-7. Review transport security, authentication boundaries, private-state delivery, and malformed or out-of-order messages.
-8. Record build steps, test environments, results, limitations, and licensing before choosing a production dependency.
+7. Review authentication, private-state delivery, malformed messages, duplicate actions, and event ordering.
+8. Record build steps, test environments, results, limitations, and licensing before production integration.
 
 ## Production integration direction
 
@@ -73,4 +68,4 @@ Keep this experiment isolated until the approach is demonstrated to work on both
 
 ## Status
 
-Architecture direction agreed; implementation and end-to-end multiplayer validation are not yet complete. No networking library has been selected for production.
+Architecture direction agreed. libdatachannel is the preferred proof-of-concept candidate, but no library has been approved for production and no end-to-end multiplayer prototype has been validated.
