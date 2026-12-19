@@ -27,7 +27,7 @@ Free external services may be considered, but connectivity must not be assumed t
 - The first experiment will validate libdatachannel alone; yojimbo is not planned for the initial proof of concept.
 - The library does not provide Napoleon-specific room/player management or a hosted signaling/rendezvous service.
 - TURN relay may be required for some network combinations; a free relay service is not guaranteed.
-- Detailed findings and remaining questions: [docs/LIBDATACHANNEL_RESEARCH.md](docs/LIBDATACHANNEL_RESEARCH.md).
+- Detailed findings and remaining questions: [docs/LIBDATACHANNEL_RESEARCH.md](docs/LIBDATACHANNEL_RESEARCH.md).\n- Invitation and room-joining direction: [docs/INVITATION_AND_ROOM_DESIGN.md](docs/INVITATION_AND_ROOM_DESIGN.md).
 
 ## Responsibilities
 
