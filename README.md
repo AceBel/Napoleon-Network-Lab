@@ -8,34 +8,59 @@ Validate a host-authoritative multiplayer architecture: one player hosts the ses
 
 Free external services may be considered, but connectivity must not be assumed to work through STUN alone in every network environment.
 
+## Agreed network architecture
+
+- Use a star topology: the host maintains one direct logical connection to each client.
+- Clients communicate only with the host. Client-to-client connections and messaging are not part of the design.
+- The host application is authoritative for the shared game state. It validates client actions, applies them through its game Core, and distributes the resulting information.
+- Each application keeps its own game Core. The networking layer transports only the information needed by those Cores; it does not implement Napoleon rules, CPU strategy, or game progression.
+- Send private information, such as a player's hand, only to the intended recipient.
+- If the host disconnects or terminates, the current game ends. Host migration and mid-game recovery are out of scope for the initial version.
+- Support one host and up to four clients (five players total).
+
 ## Candidate libraries
 
 ### libdatachannel
 - Repository: https://github.com/paullouisageneau/libdatachannel
-- C++ WebRTC implementation; candidate for Windows and Android connectivity using ICE/STUN and encrypted transport.
-- Does not provide game-specific lobby, player/session management, or game-state synchronization.
+- Primary candidate for Windows and Android connectivity using WebRTC Data Channels, ICE/STUN, and encrypted transport.
+- Provides the transport and connectivity mechanisms, but not Napoleon-specific room/player management, message schemas, authoritative game logic, or application-level recovery.
 - TURN relay may be required for some network combinations; a free relay service is not guaranteed.
 
 ### yojimbo
 - Repository: https://github.com/mas-bandwidth/yojimbo
-- C++ client/server game-networking library; candidate for reliable game-message transport.
+- C++ client/server game-networking library; retained as a comparison candidate, not part of the initial implementation plan.
 - Android build compatibility and the complete internet connectivity path require validation.
 - Does not itself solve NAT traversal or provide a relay service.
 
-No candidate is integrated or approved for production use at this stage.
+No candidate is integrated or approved for production use at this stage. The current preferred direction is to validate libdatachannel alone before considering additional networking libraries.
+
+## Responsibilities
+
+### Networking layer
+- Establish and close host-client connections.
+- Exchange WebRTC signaling information through a separately provided signaling mechanism.
+- Send and receive application messages.
+- Expose connection status and transport errors to the application.
+- Keep transport details independent of the game Core.
+
+### Application and game Core
+- Define and serialize the game messages exchanged between clients and host.
+- Manage rooms, seats, player identity, and admission.
+- Validate player actions and maintain the authoritative game state on the host.
+- Deliver each client only the public and private state it is allowed to see.
+- Handle game-level event identifiers, duplicate actions, and state synchronization.
 
 ## Validation plan
-1. Build and run a minimal Windows-to-Windows connection probe.
-2. Validate host-authoritative messaging and disconnect/reconnect behavior.
-3. Build the Android client with the Android NDK and test Windows-to-Android interoperability.
-4. Test internet connectivity across different networks, including ICE candidate exchange and cases where a TURN relay is needed.
-5. Exercise a five-player session (one host and four clients), including late joins, disconnects, and host termination.
-6. Review transport security, authentication boundaries, and malformed or out-of-order messages.
-7. Record build steps, test environments, results, limitations, and licensing before choosing a production dependency.
+1. Build and run a minimal Windows-to-Windows host/client connection probe.
+2. Validate one host with multiple independent client connections; confirm there is no client-to-client traffic.
+3. Validate host-authoritative messaging and host-disconnect termination behavior.
+4. Build the Android client with the Android NDK and test Windows-host/Android-client interoperability, then test the reverse host direction.
+5. Exercise a five-player session (one host and four clients), including client disconnects and host termination.
+6. Test internet connectivity across different networks, including ICE candidate exchange and cases where a TURN relay is needed.
+7. Review transport security, authentication boundaries, private-state delivery, and malformed or out-of-order messages.
+8. Record build steps, test environments, results, limitations, and licensing before choosing a production dependency.
 
-## Architecture direction
-
-One player acts as the authoritative host/server. Other players connect to that host. The host validates actions and distributes resulting game state; clients must not be trusted to decide outcomes authoritatively.
+## Production integration direction
 
 Keep this experiment isolated until the approach is demonstrated to work on both Windows and Android. If adopted, production integration should respect the existing Android boundaries: `:game-protocol`, `:game-network`, and `:host-management`.
 
@@ -48,4 +73,4 @@ Keep this experiment isolated until the approach is demonstrated to work on both
 
 ## Status
 
-Research and planning only. No networking library has been selected for production, and no end-to-end multiplayer prototype has been validated.
+Architecture direction agreed; implementation and end-to-end multiplayer validation are not yet complete. No networking library has been selected for production.
