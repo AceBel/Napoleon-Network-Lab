@@ -74,6 +74,18 @@ if ($LASTEXITCODE -ne 0) { throw "Android OpenSSL build failed. Review the MSYS2
 
 Write-Host ""
 Write-Host "=== Configuring libdatachannel for Android arm64-v8a ==="
+$OpenSslInclude = Join-Path $OpenSslPrefix "include"
+$OpenSslSslLibrary = Join-Path $OpenSslPrefix "lib\libssl.a"
+$OpenSslCryptoLibrary = Join-Path $OpenSslPrefix "lib\libcrypto.a"
+foreach ($OpenSslPath in @(
+    (Join-Path $OpenSslInclude "openssl\ssl.h"),
+    $OpenSslSslLibrary,
+    $OpenSslCryptoLibrary
+)) {
+    if (-not (Test-Path $OpenSslPath)) {
+        throw "Required Android OpenSSL artifact not found: $OpenSslPath"
+    }
+}
 $ToolchainFile = Join-Path $NdkRoot "build\cmake\android.toolchain.cmake"
 $ConfigureArguments = @(
     "-S", $SourceDirectory,
@@ -86,7 +98,10 @@ $ConfigureArguments = @(
     "-DANDROID_NDK=$NdkRoot",
     "-DCMAKE_BUILD_TYPE=Release",
     "-DCMAKE_INSTALL_PREFIX=$LibDataChannelPrefix",
-    "-DOPENSSL_ROOT_DIR=$OpenSslPrefix",
+    "-DOPENSSL_ROOT_DIR:PATH=$OpenSslPrefix",
+    "-DOPENSSL_INCLUDE_DIR:PATH=$OpenSslInclude",
+    "-DOPENSSL_SSL_LIBRARY:FILEPATH=$OpenSslSslLibrary",
+    "-DOPENSSL_CRYPTO_LIBRARY:FILEPATH=$OpenSslCryptoLibrary",
     "-DOPENSSL_USE_STATIC_LIBS=TRUE",
     "-DNO_MEDIA=ON",
     "-DNO_WEBSOCKET=ON",
