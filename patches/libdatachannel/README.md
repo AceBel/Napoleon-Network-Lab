@@ -11,23 +11,24 @@ The upstream copy-paste examples stopped reading a remote SDP at the first empty
 
 ## Fix
 
-Both Offerer and Answerer now read SDP until a line containing exactly `END_SDP`. Empty or whitespace-only lines are ignored, so they do not truncate the input or get passed to the SDP parser. If EOF occurs before the sentinel, the example reports an input error instead of submitting partial SDP.
+Both Offerer and Answerer read SDP until a line containing exactly `END_SDP`. Empty or whitespace-only lines are ignored. If EOF occurs before the sentinel or the SDP is empty, the example reports an input error rather than submitting a partial description.
 
-## Apply
+## Apply from the parent repository root
 
-From the parent repository root, first check the patch. The whitespace option is included because local diagnostic edits in `answerer.cpp` may use different indentation from the pinned upstream source:
-
-```powershell
-git -C .\\third_party\\libdatachannel apply --ignore-space-change --check ..\\..\\patches\\libdatachannel\\0001-copy-paste-sdp-input.patch
-```
-
-If the check succeeds, apply it with the same option:
+The patch is based on clean upstream source files. If you want to discard local edits to these two example files and start clean, reset only those files first:
 
 ```powershell
-git -C .\\third_party\\libdatachannel apply --ignore-space-change ..\\..\\patches\\libdatachannel\\0001-copy-paste-sdp-input.patch
+git -C .\\third_party\\libdatachannel restore --source=HEAD -- examples/copy-paste/offerer.cpp examples/copy-paste/answerer.cpp
 ```
 
-The patch changes only the two copy-paste example source files. It does not include build output or local diagnostic backups. Existing local diagnostic code in `answerer.cpp` should be retained.
+Then check and apply the patch:
+
+```powershell
+git -C .\\third_party\\libdatachannel apply --check ..\\..\\patches\\libdatachannel\\0001-copy-paste-sdp-input.patch
+git -C .\\third_party\\libdatachannel apply ..\\..\\patches\\libdatachannel\\0001-copy-paste-sdp-input.patch
+```
+
+This resets or changes only the two source files named above. It does not remove build output, backups, or other local files.
 
 ## Use
 
