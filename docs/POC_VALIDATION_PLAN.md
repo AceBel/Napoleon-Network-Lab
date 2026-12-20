@@ -97,12 +97,13 @@ Use three result states: PASS, FAIL, and NOT TESTED. Do not treat NOT TESTED as 
 
 ## 5. Immediate next actions
 
-1. Pin a specific libdatachannel release or commit after checking upstream build requirements and license notices.
-2. Build the smallest Windows x64 echo pair and run the local-process test.
-3. Confirm the Android device's OS version and ABI before selecting the NDK configuration.
-4. Build one Android ABI only and run the Windows-host/Android-client test.
-5. Run the reverse host direction.
-6. Expand to multiple clients only after the one-client path is stable.
+1. Use libdatachannel v0.25.0, upstream commit `af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc`, as the PoC pin; retain its MPL-2.0 notices and review bundled dependency licenses.
+2. Configure a DataChannel-only Release build (`NO_MEDIA=ON`, `NO_WEBSOCKET=ON`, `NO_EXAMPLES=ON`, `NO_TESTS=ON`), then verify the generated targets and dependency graph.
+3. Build the smallest Windows x64 echo pair and run the local-process test.
+4. Confirm the Android device's OS version and ABI before selecting the NDK configuration.
+5. Build one Android ABI only and run the Windows-host/Android-client test.
+6. Run the reverse host direction.
+7. Expand to multiple clients only after the one-client path is stable.
 
 ## 6. Current limitations
 
