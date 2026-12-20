@@ -74,7 +74,7 @@ $apiLevel = Get-DeviceProperty "ro.build.version.sdk"
 $primaryAbi = Get-DeviceProperty "ro.product.cpu.abi"
 $abiList = Get-DeviceProperty "ro.product.cpu.abilist"
 $storageLines = Invoke-Adb -Arguments @("-s", $SelectedSerial, "shell", "df", "-k", "/data")
-$storageLine = $storageLines | Where-Object { $_ -match "\s/data\s*$" } | Select-Object -Last 1
+$storageLine = $storageLines | Where-Object { $_ -match "\s/data(?:/\S*)?\s*$" } | Select-Object -Last 1
 
 Write-Host ""
 Write-Host "=== Android device information ==="
