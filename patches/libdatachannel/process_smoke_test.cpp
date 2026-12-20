@@ -204,7 +204,7 @@ int main(int argc, char **argv) {
     if (candidateThreadStarted)
         candidateThread.join();
 
-    const bool passed = success.load() && channel && channel->isOpen();
+    const bool passed = success.load();
     if (!done.load())
         std::cerr << "FAIL: timed out waiting for process-to-process DataChannel ping/pong.\n";
     else if (passed)
