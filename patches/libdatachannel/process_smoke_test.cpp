@@ -139,7 +139,6 @@ int main(int argc, char **argv) {
                 done = true;
             }
         });
-        pc->setLocalDescription(rtc::Description::Type::Offer);
     } else {
         pc->onDataChannel([&](std::shared_ptr<rtc::DataChannel> remote) {
             channel = remote;
@@ -176,7 +175,6 @@ int main(int argc, char **argv) {
                     descriptionApplied = true;
                     descriptionSubmitted = true;
                     std::cout << "[SIGNAL] Offer SDP applied by client.\n";
-                    pc->setLocalDescription(rtc::Description::Type::Answer);
                 } catch (const std::exception &error) {
                     std::cerr << "[SIGNAL ERROR] applying offer: " << error.what() << '\n';
                     done = true;
