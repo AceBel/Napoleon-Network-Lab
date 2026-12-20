@@ -28,14 +28,14 @@ Install MSYS2 from its official site: https://www.msys2.org/
 
 The scripts expect the default installation path `C:\msys64`. If installed elsewhere, pass `-Msys2Root` to the PowerShell script.
 
-Open the **MSYS2 MSYS** terminal and install the required tools:
+Open an **MSYS2 UCRT64** terminal and install the required tools:
 
 ```bash
 pacman -Syu
-pacman -S --needed make perl perl-Text-Template curl tar
+pacman -S --needed make perl curl tar
 ```
 
-If `pacman -Syu` asks to close the terminal, close it, reopen the MSYS2 MSYS terminal, and complete the update before installing the packages.
+If `pacman -Syu` asks to close the terminal, close it, reopen the MSYS2 UCRT64 terminal, and complete the update before installing the packages. OpenSSL 3.5.10 includes a fallback copy of `Text::Template`, so no separate MSYS2 package is required.
 
 ## Build
 
