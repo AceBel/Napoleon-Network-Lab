@@ -1,7 +1,7 @@
 # Proof-of-Concept Validation Plan
 
 Date: 2026-12-20
-Status: proposed execution plan; no build or runtime test has been performed.
+Status: Stage A Windows local-process transport test PASS (user-run 2026-12-20); Stage B Android device inspection and interoperability test pending.
 
 ## 1. Constraints and goals
 
@@ -18,6 +18,8 @@ The beta product requirement remains no mandatory external signaling, STUN, or T
 ## 2. Test stages
 
 ### Stage A — Windows-only local transport test
+
+**Result: PASS (user-run on Windows, 2026-12-20).** The in-process and independently launched host/client tests completed automatic SDP/ICE exchange and bidirectional DataChannel ping/pong. The independent-process run used a temporary local file mailbox for signaling. This does not establish connectivity between separate devices or networks.
 
 First reuse the upstream v0.25.0 copy/paste example rather than writing a new transport sample. Source files: `examples/copy-paste/offerer.cpp`, `examples/copy-paste/answerer.cpp`, and `examples/copy-paste/README.md`. These examples already implement two independent console peers and manual out-of-band exchange without a signaling server. Preserve their MPL-2.0 notices if copied or modified.
 
@@ -111,7 +113,7 @@ Use three result states: PASS, FAIL, and NOT TESTED. Do not treat NOT TESTED as 
 1. Use libdatachannel v0.25.0, upstream commit `af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc`, as the PoC pin; retain its MPL-2.0 notices and review bundled dependency licenses.
 2. Configure a DataChannel-only Release build (`NO_MEDIA=ON`, `NO_WEBSOCKET=ON`, `NO_TESTS=ON`). For Stage A, keep `NO_EXAMPLES=OFF` so the upstream copy/paste targets are available; build only those two targets. For Android, set `NO_EXAMPLES=ON`.
 3. Build and run the one-command Windows local WebRTC smoke tests. First confirm automatic SDP/ICE relay and DataChannel ping/pong between two PeerConnections in one process; then confirm the same exchange between two independently launched processes using a local file-based signaling mailbox. The mailbox is test harness plumbing only, not a proposed production signaling design.
-4. Confirm the Android device's OS version and ABI before selecting the NDK configuration.
+4. Connect the Android device over USB with USB debugging enabled and authorized, then run `scripts/inspect-android-device.ps1` to record its Android version, API level, supported ABI list, and available `/data` storage. Do not select an NDK ABI until this output is reviewed.
 5. Build one Android ABI only and run the Windows-host/Android-client test.
 6. Run the reverse host direction.
 7. Expand to multiple clients only after the one-client path is stable.
