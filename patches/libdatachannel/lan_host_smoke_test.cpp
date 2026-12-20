@@ -242,7 +242,7 @@ int main() {
         }
         if (receiveResult == ReceiveResult::Error) {
             std::cerr << "[TCP] Client disconnected or receive failed. Error: "
-                      << WSAGetLastError() << '\\n';
+                      << WSAGetLastError() << '\n';
             break;
         }
 
