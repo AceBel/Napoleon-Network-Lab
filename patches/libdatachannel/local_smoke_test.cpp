@@ -105,7 +105,7 @@ int main() {
 
 	offerer->onLocalCandidate([&](rtc::Candidate candidate) {
 		try {
-			answerToOfferer.add(std::move(candidate));
+			offerToAnswerer.add(std::move(candidate));
 		} catch (const std::exception &error) {
 			reportCallbackError("relaying offerer ICE candidate", error);
 		}
@@ -113,7 +113,7 @@ int main() {
 
 	answerer->onLocalCandidate([&](rtc::Candidate candidate) {
 		try {
-			offerToAnswerer.add(std::move(candidate));
+			answerToOfferer.add(std::move(candidate));
 		} catch (const std::exception &error) {
 			reportCallbackError("relaying answerer ICE candidate", error);
 		}
