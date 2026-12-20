@@ -60,7 +60,7 @@ The beta must not depend on external signaling, STUN, or TURN services. Users ex
 
 ## Proof-of-concept execution plan
 
-The developer cannot arrange a same-LAN multiplayer test and the available Android device has limited performance with approximately 8 GB free storage. The validation sequence therefore starts with two Windows processes on one PC, then moves to a minimal Android test app using only the device's verified ABI. Same-LAN testing is not a prerequisite. See [docs/POC_VALIDATION_PLAN.md](docs/POC_VALIDATION_PLAN.md).
+The developer cannot arrange a same-LAN multiplayer test and the available Android device has limited performance with approximately 8 GB free storage. The validation sequence therefore starts with two Windows processes on one PC, then moves to a minimal Android test app using only the device's verified ABI. Same-LAN testing is not a prerequisite. See [docs/POC_VALIDATION_PLAN.md](docs/POC_VALIDATION_PLAN.md). The first Windows smoke-test build is automated by [scripts/build-windows-poc.ps1](scripts/build-windows-poc.ps1); it pins and verifies libdatachannel v0.25.0 before building the upstream copy/paste peers.
 
 ## Production integration direction
 
