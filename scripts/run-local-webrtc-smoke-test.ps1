@@ -162,7 +162,10 @@ Get-Content -LiteralPath $HostOutput, $HostError -ErrorAction SilentlyContinue
 Write-Host "--- CLIENT ---"
 Get-Content -LiteralPath $ClientOutput, $ClientError -ErrorAction SilentlyContinue
 
-if ($ClientProcess.ExitCode -ne 0 -or $HostProcess.ExitCode -ne 0) {
+Write-Host ("[EXIT CODE] Host: {0} (HasExited={1})" -f $HostProcess.ExitCode, $HostProcess.HasExited)
+Write-Host ("[EXIT CODE] Client: {0} (HasExited={1})" -f $ClientProcess.ExitCode, $ClientProcess.HasExited)
+
+if (-not $ClientProcess.HasExited -or -not $HostProcess.HasExited -or $ClientProcess.ExitCode -ne 0 -or $HostProcess.ExitCode -ne 0) {
     Write-Host "SEPARATE-PROCESS WEBRTC SMOKE TEST: FAIL"
     Write-Host "Logs retained at: $ProcessRunDirectory"
     exit 1
