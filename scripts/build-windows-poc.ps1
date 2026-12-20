@@ -44,6 +44,11 @@ if ($actualCommit -ne $PinnedCommit) {
     throw "Unexpected libdatachannel revision. Expected $PinnedCommit but found $actualCommit. Refusing to build."
 }
 
+git -C $SourceDirectory submodule update --init --recursive --depth 1
+if ($LASTEXITCODE -ne 0) {
+    throw "Failed to initialize libdatachannel submodules."
+}
+
 cmake -S $SourceDirectory -B $BuildDirectory `
     -DNO_MEDIA=ON `
     -DNO_WEBSOCKET=ON `
