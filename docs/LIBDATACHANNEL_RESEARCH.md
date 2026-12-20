@@ -81,11 +81,13 @@ Upstream has used MPL-2.0 since version 0.18. It is not a whole-application copy
 1. Pin a specific upstream release/commit and record its dependency revisions and license notices.
 2. Build a minimal Windows x64 DataChannel echo pair using two processes, with no Napoleon code.
 3. Add the agreed host-star topology: one host process with two client processes, then scale to four clients.
-4. Add a minimal Android NDK/JNI client and connect it to the Windows host on the same LAN.
-5. Test Android-host/Windows-client direction.
-6. Test internet paths across different networks, first with STUN and then with a TURN relay where required.
+4. Add a minimal Android NDK/JNI client, building only the device's verified ABI. Same-LAN testing is not a prerequisite because it is not available in the developer's environment.
+5. Test Windows-host/Android-client and Android-host/Windows-client using direct offer/answer exchange. Prefer separate networks where available and record candidate types and failure conditions.
+6. Keep the beta configuration free of external signaling, STUN, and TURN. Treat cross-network failures caused by NAT/firewall reachability as a documented limitation, not automatically as a library defect.
 7. Test disconnects, host termination, app background/foreground transitions, network changes, malformed messages, and repeated/old game events.
 8. Only after those tests, define the production adapter API and integrate it with the existing app boundaries.
+
+See [POC_VALIDATION_PLAN.md](POC_VALIDATION_PLAN.md) for the staged test procedure and Android footprint controls.
 
 ## Decision at this stage
 
