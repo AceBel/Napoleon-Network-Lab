@@ -33,7 +33,7 @@ diff --git a/examples/copy-paste/answerer.cpp b/examples/copy-paste/answerer.cpp
 index ed20017..0000000 100644
 --- a/examples/copy-paste/answerer.cpp
 +++ b/examples/copy-paste/answerer.cpp
-@@ -89,11 +89,24 @@
+@@ -89,9 +89,19 @@
  		case 1: {
  			// Parse Description
 -			std::cout << "[Description]: ";
@@ -58,6 +58,3 @@ index ed20017..0000000 100644
 +				break;
 +			}
  			std::cout << sdp;
- 			pc->setRemoteDescription(sdp);
- 			break;
- 		}
