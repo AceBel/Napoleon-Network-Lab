@@ -21,7 +21,7 @@ The beta product requirement remains no mandatory external signaling, STUN, or T
 
 First reuse the upstream v0.25.0 copy/paste example rather than writing a new transport sample. Source files: `examples/copy-paste/offerer.cpp`, `examples/copy-paste/answerer.cpp`, and `examples/copy-paste/README.md`. These examples already implement two independent console peers and manual out-of-band exchange without a signaling server. Preserve their MPL-2.0 notices if copied or modified.
 
-Build the library and only the two copy/paste targets from the pinned checkout. Suggested Windows x64 configuration:
+Build the library and only the two copy/paste targets from the pinned checkout. The repository includes `scripts/build-windows-poc.ps1`, which clones the pinned tag if needed, verifies the exact commit, configures the lean build, and builds only these two targets. Run it from PowerShell:
 
 ```powershell
 cmake -S . -B build-poc -DNO_MEDIA=ON -DNO_WEBSOCKET=ON -DNO_TESTS=ON -DNO_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Release
