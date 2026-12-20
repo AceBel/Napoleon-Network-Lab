@@ -1,11 +1,11 @@
 # Proof-of-Concept Validation Plan
 
 Date: 2026-12-20
-Status: Stage A Windows local-process transport test PASS (user-run 2026-12-20); Stage B Android device inspection and interoperability test pending.
+Status: Stage A Windows local-process transport test PASS (user-run 2026-12-20); Stage B Android device inspection PASS (user-run 2026-12-20); Android build and interoperability test pending.
 
 ## 1. Constraints and goals
 
-The developer can use a Windows PC and an Android device, but cannot arrange a same-LAN multiplayer test. The Android device has approximately 8 GB of free storage and is not high-performance.
+The developer can use a Windows PC and an Android device, but cannot arrange a same-LAN multiplayer test. The inspected Android device is a Google Pixel 6a running Android 17 (API 37), primary ABI arm64-v8a, with supported ABIs arm64-v8a/armeabi-v7a/armeabi and 7.42 GB free on the reported /data filesystem.
 
 The proof of concept must therefore:
 - avoid making a same-LAN test a prerequisite or acceptance gate;
@@ -53,7 +53,7 @@ Use the Windows PC as host and Android as client. Prefer a different-network arr
 
 Build only the Android ABI actually supported by the device. Do not bundle emulator ABIs, debug symbols, media components, or unused architectures in the test APK. Use a minimal test screen and short text messages only.
 
-Before building, record the device's Android version, supported ABI, and available storage. Do not assume arm64-v8a until verified.
+Device inspection completed on 2026-12-20: Google Pixel 6a, Android 17 (API 37), primary ABI arm64-v8a, supported ABIs arm64-v8a/armeabi-v7a/armeabi, and 7.42 GB free. Build only arm64-v8a; do not include emulator or 32-bit ABIs.
 
 Test:
 - import offer by paste or file; QR is optional;
@@ -113,8 +113,8 @@ Use three result states: PASS, FAIL, and NOT TESTED. Do not treat NOT TESTED as 
 1. Use libdatachannel v0.25.0, upstream commit `af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc`, as the PoC pin; retain its MPL-2.0 notices and review bundled dependency licenses.
 2. Configure a DataChannel-only Release build (`NO_MEDIA=ON`, `NO_WEBSOCKET=ON`, `NO_TESTS=ON`). For Stage A, keep `NO_EXAMPLES=OFF` so the upstream copy/paste targets are available; build only those two targets. For Android, set `NO_EXAMPLES=ON`.
 3. Build and run the one-command Windows local WebRTC smoke tests. First confirm automatic SDP/ICE relay and DataChannel ping/pong between two PeerConnections in one process; then confirm the same exchange between two independently launched processes using a local file-based signaling mailbox. The mailbox is test harness plumbing only, not a proposed production signaling design.
-4. Connect the Android device over USB with USB debugging enabled and authorized, then run `scripts/inspect-android-device.ps1` to record its Android version, API level, supported ABI list, and available `/data` storage. Do not select an NDK ABI until this output is reviewed.
-5. Build one Android ABI only and run the Windows-host/Android-client test.
+4. Connect the Android device over USB with USB debugging enabled and authorized, then run `scripts/inspect-android-device.ps1` to record its Android version, API level, supported ABI list, and available `/data` storage. **Completed 2026-12-20:** Google Pixel 6a, Android 17/API 37, arm64-v8a primary ABI, 7.42 GB free.
+5. Confirm the installed Android NDK and CMake versions, then build only `arm64-v8a` with `NO_MEDIA=ON`, `NO_WEBSOCKET=ON`, `NO_TESTS=ON`, and `NO_EXAMPLES=ON`; run the Windows-host/Android-client test.
 6. Run the reverse host direction.
 7. Expand to multiple clients only after the one-client path is stable.
 
