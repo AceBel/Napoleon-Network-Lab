@@ -1,6 +1,8 @@
 #include <jni.h>
 #include "rtc/rtc.hpp"
 
+#include <android/log.h>
+
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <sys/socket.h>
@@ -8,6 +10,7 @@
 #include <unistd.h>
 
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cstdint>
 #include <cstring>
@@ -17,6 +20,10 @@
 #include <vector>
 
 namespace {
+
+#define LAN_LOGI(...) __android_log_print(ANDROID_LOG_INFO, "LanClient", __VA_ARGS__)
+#define LAN_LOGW(...) __android_log_print(ANDROID_LOG_WARN, "LanClient", __VA_ARGS__)
+#define LAN_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "LanClient", __VA_ARGS__)
 
 constexpr uint16_t kPort = 39000;
 constexpr uint32_t kMaxFrameSize = 1024 * 1024;
@@ -36,7 +43,10 @@ bool sendAll(int socket, const char* data, size_t size) {
 }
 
 bool sendFrame(char type, const std::string& payload) {
-    if (payload.size() + 1 > kMaxFrameSize) return false;
+    if (payload.size() + 1 > kMaxFrameSize) {
+        LAN_LOGE("Refusing oversized signaling frame: type=%c payload=%zu", type, payload.size());
+        return false;
+    }
 
     std::lock_guard<std::mutex> lock(g_sendMutex);
 
@@ -49,7 +59,9 @@ bool sendFrame(char type, const std::string& payload) {
     frame.push_back(type);
     frame += payload;
 
-    return sendAll(g_socket, frame.data(), frame.size());
+    const bool sent = sendAll(g_socket, frame.data(), frame.size());
+    LAN_LOGI("TCP send frame: type=%c payload=%zu result=%s", type, payload.size(), sent ? "success" : "FAILED");
+    return sent;
 }
 
 bool receiveExact(
@@ -123,7 +135,10 @@ int connectToHost(const std::string& host) {
     const int lookup = getaddrinfo(
         host.c_str(), port.c_str(), &hints, &addresses);
 
-    if (lookup != 0) return -1;
+    if (lookup != 0) {
+        LAN_LOGE("getaddrinfo failed: host=%s code=%d message=%s", host.c_str(), lookup, gai_strerror(lookup));
+        return -1;
+    }
 
     int connectedSocket = -1;
 
@@ -149,9 +164,11 @@ int connectToHost(const std::string& host) {
                 address->ai_addr,
                 address->ai_addrlen) == 0) {
             connectedSocket = candidate;
+            LAN_LOGI("TCP connected: host=%s port=%u socket=%d", host.c_str(), kPort, candidate);
             break;
         }
 
+        LAN_LOGW("TCP connect attempt failed: host=%s errno=%d (%s)", host.c_str(), errno, strerror(errno));
         close(candidate);
     }
 
@@ -160,7 +177,11 @@ int connectToHost(const std::string& host) {
 }
 
 std::string runLanSmokeTest(const std::string& host) {
-    if (host.empty()) return "FAIL: Windows host IP is empty.";
+    LAN_LOGI("LAN smoke test starting: host=%s port=%u timeout=%llds", host.c_str(), kPort, static_cast<long long>(kTimeout.count()));
+    if (host.empty()) {
+        LAN_LOGE("Windows host IP is empty");
+        return "FAIL: Windows host IP is empty.";
+    }
 
     static std::once_flag loggerFlag;
     std::call_once(loggerFlag, [] {
@@ -170,8 +191,10 @@ std::string runLanSmokeTest(const std::string& host) {
     g_socket = connectToHost(host);
 
     if (g_socket < 0) {
+        LAN_LOGE("TCP connection to Windows host failed");
         return "FAIL: TCP connection to Windows host failed.";
     }
+    LAN_LOGI("TCP signaling socket established");
 
     auto pc = std::make_shared<rtc::PeerConnection>();
 
@@ -190,6 +213,7 @@ std::string runLanSmokeTest(const std::string& host) {
     pc->onLocalDescription(
         [&](rtc::Description description) {
             try {
+                LAN_LOGI("Local Answer callback: SDP bytes=%zu", std::string(description).size());
                 if (!sendFrame('A', std::string(description))) {
                     setError("Failed to send Answer over TCP.");
                 }
@@ -202,6 +226,7 @@ std::string runLanSmokeTest(const std::string& host) {
     pc->onLocalCandidate(
         [&](rtc::Candidate candidate) {
             try {
+                LAN_LOGI("Local ICE candidate callback: bytes=%zu", std::string(candidate).size());
                 if (!sendFrame('C', std::string(candidate))) {
                     setError("Failed to send ICE candidate over TCP.");
                 }
@@ -213,6 +238,7 @@ std::string runLanSmokeTest(const std::string& host) {
 
     pc->onStateChange(
         [&](rtc::PeerConnection::State state) {
+            LAN_LOGI("PeerConnection state changed: %d", static_cast<int>(state));
             if (state == rtc::PeerConnection::State::Failed ||
                 state == rtc::PeerConnection::State::Closed) {
                 connectionFailed = true;
@@ -221,6 +247,9 @@ std::string runLanSmokeTest(const std::string& host) {
 
     pc->onDataChannel(
         [&](std::shared_ptr<rtc::DataChannel> channel) {
+            LAN_LOGI("Remote DataChannel received: label=%s", channel->label().c_str());
+            channel->onOpen([&] { LAN_LOGI("DataChannel opened"); });
+            channel->onClosed([&] { LAN_LOGW("DataChannel closed"); });
             channel->onMessage(
                 [&, channel](rtc::message_variant message) {
                     if (!std::holds_alternative<std::string>(message)) {
@@ -230,9 +259,11 @@ std::string runLanSmokeTest(const std::string& host) {
                     const auto& text =
                         std::get<std::string>(message);
 
+                    LAN_LOGI("DataChannel message received: bytes=%zu text=%s", text.size(), text.c_str());
                     if (text == "ping-from-host") {
                         if (channel->send(
                                 std::string("pong-from-client"))) {
+                            LAN_LOGI("pong-from-client sent successfully");
                             pongSent = true;
                         } else {
                             setError(
@@ -257,19 +288,23 @@ std::string runLanSmokeTest(const std::string& host) {
         if (!receiveFrame(type, payload)) {
             continue;
         }
+        LAN_LOGI("TCP receive frame: type=%c payload=%zu", type, payload.size());
 
         try {
             if (type == 'O') {
+                LAN_LOGI("Offer frame received: SDP bytes=%zu", payload.size());
                 if (remoteDescriptionSet) {
                     setError("Received duplicate Offer.");
                     break;
                 }
 
+                LAN_LOGI("Applying remote Offer");
                 pc->setRemoteDescription(
                     rtc::Description(
                         payload, rtc::Description::Type::Offer));
 
                 remoteDescriptionSet = true;
+                LAN_LOGI("Remote Offer applied successfully; queued ICE=%zu", pendingCandidates.size());
 
                 for (const auto& candidate : pendingCandidates) {
                     pc->addRemoteCandidate(
@@ -277,10 +312,13 @@ std::string runLanSmokeTest(const std::string& host) {
                 }
                 pendingCandidates.clear();
 
+                LAN_LOGI("Creating local Answer");
                 pc->setLocalDescription(
                     rtc::Description::Type::Answer);
+                LAN_LOGI("setLocalDescription(Answer) returned");
 
             } else if (type == 'C') {
+                LAN_LOGI("ICE frame received: bytes=%zu", payload.size());
                 if (remoteDescriptionSet) {
                     pc->addRemoteCandidate(
                         rtc::Candidate(payload));
@@ -311,6 +349,7 @@ std::string runLanSmokeTest(const std::string& host) {
             : "FAIL: " + callbackError;
     }
 
+    LAN_LOGI("LAN smoke test finishing: success=%s result=%s", success ? "true" : "false", result.c_str());
     pc->close();
     close(g_socket);
     g_socket = -1;
