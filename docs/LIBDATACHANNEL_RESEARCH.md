@@ -87,8 +87,10 @@ Upstream has used MPL-2.0 since version 0.18. It is not a whole-application copy
 7. Test disconnects, host termination, app background/foreground transitions, network changes, malformed messages, and repeated/old game events.
 8. Only after those tests, define the production adapter API and integrate it with the existing app boundaries.
 
+Upstream's `examples/copy-paste/` offerer/answerer pair is the first Windows smoke-test baseline; it already performs manual out-of-band SDP/candidate exchange without a signaling server. Its separate candidate exchange is a transport smoke test, not the final beta's single-envelope bootstrap format.
+
 See [POC_VALIDATION_PLAN.md](POC_VALIDATION_PLAN.md) for the staged test procedure and Android footprint controls.
 
 ## Decision at this stage
 
-Proceed with a libdatachannel-only proof of concept pinned to v0.25.0 (`af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc`). For the DataChannel-only experiment, evaluate `NO_MEDIA=ON`, `NO_WEBSOCKET=ON`, `NO_EXAMPLES=ON`, and `NO_TESTS=ON`; confirm the actual generated targets and dependency graph during the first build. Do not add yojimbo. This is a reproducible PoC dependency pin, not production dependency approval.
+Proceed with a libdatachannel-only proof of concept pinned to v0.25.0 (`af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc`). For the DataChannel-only experiment, use `NO_MEDIA=ON`, `NO_WEBSOCKET=ON`, and `NO_TESTS=ON`. Keep `NO_EXAMPLES=OFF` for the initial Windows smoke test so the upstream copy/paste offerer/answerer targets are built; build only those targets. Use `NO_EXAMPLES=ON` for the minimal Android build. Do not add yojimbo. This is a reproducible PoC dependency pin, not production dependency approval.
