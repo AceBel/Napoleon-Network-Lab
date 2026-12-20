@@ -1,7 +1,7 @@
 diff --git a/examples/copy-paste/CMakeLists.txt b/examples/copy-paste/CMakeLists.txt
 --- a/examples/copy-paste/CMakeLists.txt
 +++ b/examples/copy-paste/CMakeLists.txt
-@@ -1,11 +1,26 @@
+@@ -1,11 +1,27 @@
  add_executable(datachannel-process-smoke-test process_smoke_test.cpp)
  set_target_properties(datachannel-process-smoke-test PROPERTIES CXX_STANDARD 17)
  target_link_libraries(datachannel-process-smoke-test LibDataChannel::LibDataChannel Threads::Threads)
