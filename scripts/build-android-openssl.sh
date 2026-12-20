@@ -20,7 +20,7 @@ WORK_ROOT="$(cygpath -u "$ANDROID_OPENSSL_WORK")"
 PREFIX="$(cygpath -u "$ANDROID_OPENSSL_PREFIX")"
 TOOLCHAIN_BIN="$NDK_ROOT/toolchains/llvm/prebuilt/windows-x86_64/bin"
 
-for tool in perl make tar curl; do
+for tool in perl make tar curl sha256sum awk; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "ERROR: required MSYS2 command is missing: $tool" >&2
         exit 2
@@ -51,6 +51,16 @@ if [[ ! -f "$ARCHIVE" ]]; then
 else
     echo "[OpenSSL 1/4] Reusing downloaded source archive: $ARCHIVE"
 fi
+
+EXPECTED_SHA256="809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
+ACTUAL_SHA256="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
+if [[ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]]; then
+    echo "ERROR: OpenSSL source archive SHA-256 mismatch." >&2
+    echo "Expected: $EXPECTED_SHA256" >&2
+    echo "Actual:   $ACTUAL_SHA256" >&2
+    exit 1
+fi
+echo "OpenSSL source archive SHA-256: verified"
 
 if [[ ! -f "$SOURCE_DIR/Configure" ]]; then
     echo "[OpenSSL 2/4] Extracting pinned source archive..."
