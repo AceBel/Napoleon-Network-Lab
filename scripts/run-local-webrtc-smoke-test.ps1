@@ -69,6 +69,11 @@ if (-not (Test-Path $SmokeSource) -or -not (Select-String -Path $CopyPasteCMake 
     }
 }
 
+# Keep the generated upstream source synchronized with the reviewed repository template.
+# This touches only our dedicated local_smoke_test.cpp file, not other libdatachannel files.
+$SmokeTemplate = Join-Path $RepositoryRoot "patches\libdatachannel\local_smoke_test.cpp"
+Copy-Item -LiteralPath $SmokeTemplate -Destination $SmokeSource -Force
+
 Write-Host "[1/3] Configuring the pinned DataChannel-only build..."
 $ConfigureArgs = @("-S", $SourceDirectory, "-B", $BuildDirectory, "-DNO_MEDIA=ON", "-DNO_WEBSOCKET=ON", "-DNO_TESTS=ON", "-DNO_EXAMPLES=OFF", "-DCMAKE_BUILD_TYPE=Release")
 & $CMake @ConfigureArgs
