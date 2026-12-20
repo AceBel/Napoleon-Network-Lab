@@ -26,7 +26,8 @@ Free external services may be considered, but connectivity must not be assumed t
 - C++17 WebRTC Data Channels with Windows and Android support, ICE/STUN/TURN, and DTLS.
 - The first experiment will validate libdatachannel alone; yojimbo is not planned for the initial proof of concept.
 - The library does not provide Napoleon-specific room/player management or a hosted signaling/rendezvous service.
-- TURN relay may be required for some network combinations; a free relay service is not guaranteed.
+- Room lifecycle, seats, admission, and authoritative game state remain inside the host application. An external service, if used, only relays connection bootstrap/signaling and optionally TURN traffic.
+- TURN relay may be required for some network combinations; free quotas are limited and must be verified before relying on them.
 - Detailed findings and remaining questions: [docs/LIBDATACHANNEL_RESEARCH.md](docs/LIBDATACHANNEL_RESEARCH.md).\n- Invitation and room-joining direction: [docs/INVITATION_AND_ROOM_DESIGN.md](docs/INVITATION_AND_ROOM_DESIGN.md).
 
 ## Responsibilities
