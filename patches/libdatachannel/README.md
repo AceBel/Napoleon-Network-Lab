@@ -15,13 +15,19 @@ Both Offerer and Answerer now read SDP until a line containing exactly `END_SDP`
 
 ## Apply
 
-From the repository root:
+From the parent repository root, first check the patch. The whitespace option is included because local diagnostic edits in `answerer.cpp` may use different indentation from the pinned upstream source:
 
 ```powershell
-git -C .\third_party\libdatachannel apply .\patches\libdatachannel\0001-copy-paste-sdp-input.patch
+git -C .\\third_party\\libdatachannel apply --ignore-space-change --check ..\\..\\patches\\libdatachannel\\0001-copy-paste-sdp-input.patch
 ```
 
-The patch changes only the two copy-paste example source files. It does not include build output or local diagnostic backups.
+If the check succeeds, apply it with the same option:
+
+```powershell
+git -C .\\third_party\\libdatachannel apply --ignore-space-change ..\\..\\patches\\libdatachannel\\0001-copy-paste-sdp-input.patch
+```
+
+The patch changes only the two copy-paste example source files. It does not include build output or local diagnostic backups. Existing local diagnostic code in `answerer.cpp` should be retained.
 
 ## Use
 
