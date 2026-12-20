@@ -39,7 +39,7 @@ Official references:
 - https://webrtc.org/getting-started/turn-server
 
 Product requirements:
-- Same-LAN play is the first required test target.
+- Same-LAN play is a useful test case when available, but it is not a prerequisite for the current proof of concept.
 - Cross-network direct connection is best-effort and must not be promised universally.
 - No silent fallback to a third-party service or paid service.
 - If feedback later shows that ordinary cross-network play is essential, propose optional managed signaling and STUN/TURN for a later release.
@@ -74,8 +74,10 @@ Can forward signaling only, without owning the game room. Still requires public 
 - [ ] Payload compression/encoding and size measurements.
 - [ ] QR readability on phone and Windows displays.
 - [ ] Text copy/paste and file import/export.
-- [ ] Windows host -> Android client, same LAN.
-- [ ] Android host -> Windows client, same LAN.
+- [ ] Windows host/client local-process echo test on one PC.
+- [ ] Windows host -> Android client, using the available network arrangement.
+- [ ] Android host -> Windows client, using the available network arrangement.
+- [ ] Optional same-LAN tests if a suitable environment becomes available.
 - [ ] Two clients, then four clients, each with an independent host PeerConnection.
 - [ ] No external signaling/STUN/TURN network requests in beta mode.
 - [ ] Record cross-network outcomes by topology; do not infer universal connectivity.
