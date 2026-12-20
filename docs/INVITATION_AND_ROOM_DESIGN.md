@@ -12,17 +12,16 @@ This document defines application-level ownership and connection bootstrap. It d
 ## 2. Decisions
 
 - A room is created, owned, and managed by the host application. There is no separate authoritative room-management server.
-- The host application manages the room lifecycle, seats, admission, player identity, and game session.
-- A room supports one host and up to four clients (five players total).
-- The network topology is a star: every client connects only to the host. There are no client-to-client connections.
-- The initial release may share an invitation link or invitation text containing bootstrap information.
-- The same invitation content may be rendered as a QR code. QR is only an encoding/presentation format, not a separate connection mechanism.
-- Neither Android nor Windows needs an in-app QR scanner for the initial release.
-- Android may use the system camera/QR feature. Windows supports pasted invitation text and may later register a URI handler.
-- The long-term target is joining by a short invite code alone. The code resolves connection bootstrap information for the currently active host room; it does not transfer room ownership to an external service.
-- The invitation and room-join model must be platform-neutral. Android and Windows must be able to host and join each other.
-- No paid external service is mandatory. LAN and out-of-band signaling paths should remain possible.
-- External infrastructure, if used, is limited to connection bootstrap/signaling and optional NAT traversal. It does not own rooms, seats, player admission, or game state.
+- The host manages room lifecycle, seats, admission, player identity, and game session.
+- One room supports one host and up to four clients. Clients communicate only with the host.
+- **Beta requirement: no mandatory external communication service.** The host and clients exchange connection setup data directly out of band, preferably using QR display/read, with copy/paste and file exchange as fallbacks.
+- QR is only a presentation/transfer format; it does not provide network reachability or NAT traversal.
+- WebRTC setup requires a two-way exchange: host offer to client, then client answer to host. ICE candidate data must also be exchanged.
+- No custom in-app QR scanner is a hard requirement. Use system camera/QR features where practical, and always retain text/file fallback. Windows PCs without cameras must be supported.
+- The same versioned payload must work across Windows and Android, regardless of which platform hosts.
+- The beta must not silently contact a third-party signaling, STUN, or TURN service or incur charges.
+- Cross-network connectivity without STUN/TURN or manual network configuration is not guaranteed.
+- A later release may optionally add managed signaling and/or NAT traversal if beta feedback justifies it.
 
 ## 3. Room ownership and lifecycle
 
@@ -43,102 +42,89 @@ Each client:
 
 A signaling provider may temporarily carry signaling messages, but it must not become the source of truth for room membership or game state. Host migration and recovery after host termination are out of scope for the initial version.
 
-## 4. Invitation formats
+## 4. Invitation and direct connection exchange
 
-The application should define a versioned, platform-neutral invitation payload before selecting a final URI syntax.
+Define a versioned, platform-neutral connection payload. Do not couple it to Android package names, Windows executable paths, or libdatachannel-specific types.
 
 Conceptual fields:
-- invitation format version;
-- room identifier;
-- host/session identifier;
-- creation and expiration time;
-- short-lived join credential or nonce;
-- bootstrap method and the data needed by that method;
-- optional protocol compatibility information.
+- format version and message type (offer or answer);
+- room/session ID and host ID;
+- creation time, expiry, and one-time nonce;
+- short-lived join credential;
+- SDP description and the ICE candidates required by the selected exchange mode;
+- protocol compatibility information.
 
-The payload must not depend on Android package names, Windows executable paths, or platform-specific serialization.
+### Beta flow: two-way out-of-band exchange
 
-### Initial user-facing paths
+1. Host creates the room locally. Room identity, admission, and seats remain under host control.
+2. Host creates an offer for one client PeerConnection and gathers ICE candidates.
+3. Host exports the offer payload as a QR code. Also provide copyable text and file export.
+4. Client imports the offer via system QR feature, pasted text, or file; verifies the displayed host/room details; and confirms joining.
+5. Client creates an answer, gathers ICE candidates, and exports the answer via QR, text, or file.
+6. Host imports the answer and applies it to that client's PeerConnection.
+7. Repeat independently for every client. The host alone admits clients and assigns seats.
+8. After ICE connectivity succeeds, game DataChannel traffic flows directly between that client and the host.
 
-1. **Open invitation link**: launch the installed Napoleon app when a handler is registered, then show a confirmation screen before connecting.
-2. **Paste invitation text**: user copies the invitation from chat/email and pastes it into the join screen. This is the dependable cross-platform fallback.
-3. **Display invitation QR**: host displays a QR representation of the same invitation. The QR does not require an in-app scanner.
+Start with non-trickle ICE: wait for ICE gathering to complete before exporting each payload. This allows one complete exchange in each direction, but may increase setup time and payload size. Measure before choosing. If QR payloads are too large, text/file fallback is mandatory; segmented QR can be investigated separately.
 
-The host application can generate the invitation identifier and credential locally. A public HTTPS domain is not inherently required to generate a text invitation, but a useful clickable HTTPS link and automatic invite-code lookup require a reachable resolver/domain or an equivalent rendezvous mechanism.
+### Invitation versus connection payload
 
-### Signaling constraint
+A room invitation and a WebRTC offer are different:
+- The invitation identifies the host-owned room and tells the user how to join.
+- Offer/answer payloads contain time-sensitive connection negotiation data.
+- A static invitation QR alone cannot complete a WebRTC connection.
+- Each client needs its own offer/answer exchange.
 
-WebRTC does not prescribe a signaling transport. Peers must exchange SDP offer/answer information and ICE candidates before a PeerConnection can be established. Trickle ICE may continue sending candidates after the initial offer/answer.
+### Network reachability limitation
+
+Directly exchanging SDP/ICE removes the need for a signaling server, but does not remove NAT traversal requirements. Without STUN, peers may only have local host candidates or other locally available addresses. Across separate home/mobile networks, direct connectivity may fail unless usable global IPv6, router port forwarding, or another reachable path exists. TURN relay is excluded from the strict no-service beta.
 
 Therefore:
-- a static invitation link alone must not be described as sufficient for every internet connection;
-- a signaling path must carry the client's response and ICE candidates back to the host;
-- signaling can be provided by an external managed WebSocket service, a self-hosted relay, or an out-of-band exchange;
-- LAN discovery/direct connection may be an additional path, but must be tested separately;
-- after direct ICE connectivity is established, game DataChannel traffic flows between host and client; TURN may relay that traffic only when direct connectivity fails;
-- the signaling provider must not process game actions or authoritative game state.
+- Same-LAN play is the first required test target.
+- Cross-network play is best-effort; do not promise universal connectivity.
+- Do not silently fall back to paid or third-party services.
+- If ordinary cross-network play becomes a beta blocker, propose an explicit later-release option for signaling/STUN/TURN.
 
-The exact initial internet invitation UX remains an implementation question and must be validated on real Windows/Android devices and different NATs.
+### Platform behavior
 
-## 5. Signaling and infrastructure responsibilities
+- Both Windows and Android hosts can display QR codes.
+- Neither platform is required to implement a custom QR scanner.
+- Windows must support paste/import and file exchange because many PCs lack cameras.
+- Android may use the standard camera/QR feature, plus paste/import.
+- Invitation and offer payloads must be validated before use.
 
-| Function | Owner / provider |
+## 5. Responsibilities without an external signaling service
+
+| Function | Owner / mechanism |
 |---|---|
-| Room creation and closure | Host application |
-| Room identity and invite credential | Host application |
+| Room creation, closure, identity | Host application |
 | Admission, seat assignment, player list | Host application |
 | Authoritative game state | Host application |
-| Invitation text/QR generation | Host application |
-| SDP offer/answer and ICE exchange | Signaling path (hosted, self-hosted, or out-of-band) |
-| NAT address discovery | STUN service, when needed |
-| Traffic relay when direct ICE fails | TURN service, when needed |
+| SDP offer/answer and ICE generation | Each endpoint's WebRTC adapter |
+| Offer/answer and ICE transfer | Users directly via QR, copy/paste, or file |
+| NAT address discovery | Not provided in the no-service beta baseline |
+| Traffic relay | Not provided in the no-service beta baseline |
 
-A signaling service is a connection-bootstrap relay, not a room server. If it is unavailable, new internet connections may fail, but it must not invalidate the host's authority over an already established game. The exact behavior of an established DataChannel during signaling-service interruption must be tested.
+WebRTC does not prescribe a signaling transport; peers only need a way to exchange signaling data. STUN/TURN address separate network reachability and relay problems. See https://webrtc.org/getting-started/peer-connections.
 
 ## 6. Future invite-code-only joining
 
-The future flow is:
+Invite-code-only joining is not part of the no-service beta baseline. It may be considered later:
 
-1. Host creates a room locally and generates a short invite code plus a separate unpredictable join credential.
-2. Client enters the code in Napoleon.
-3. A rendezvous/signaling mechanism resolves the code to the currently active host signaling session and relays signaling messages.
-4. The host application receives the join request and decides whether to admit the client and assign a seat.
-5. The client establishes its DataChannel connection to the host.
-6. The rendezvous service is not in the game-message path once direct host-client connectivity is established, unless TURN relay is required.
+1. Host creates a room locally and generates a short code plus a separate unpredictable credential.
+2. Client enters the code.
+3. An optional later rendezvous/signaling mechanism resolves the code to the active host session and relays offer/answer/ICE.
+4. The host application decides whether to admit the client and assigns a seat.
+5. The client establishes a DataChannel to the host.
+6. Game messages remain host-client; TURN is only used if an optional later network configuration requires relay.
 
-The invite code is a lookup key, not proof of authorization. Codes should expire when the room closes. Credentials should be short-lived, unpredictable, scoped to a room/join attempt, and revocable by the host.
+The code is a lookup key, not proof of authorization. Credentials must be short-lived, room-scoped, and revocable.
 
-## 7. Candidate connection-bootstrap options
+## 7. Later-release service candidates (not beta dependencies)
 
-### Option A: Managed signaling relay (first PoC candidate)
+Managed signaling such as Metered Realtime, a Cloudflare Durable Objects relay, or a self-operated WebSocket relay may be evaluated later if users need easier cross-network joining. None is required for beta.
 
-Metered Realtime provides managed WebSocket signaling with channels, presence, and direct messages. Its published documentation describes a raw JSON-over-WebSocket protocol, which makes a native C++ client possible without adopting its JavaScript SDK. This is a signaling candidate only; the Napoleon host remains the room authority.
-
-Published limits require careful interpretation:
-- Realtime Messaging free allowance: 100 peak concurrent connections and 100,000 messages/month; free tier is hard-capped.
-- Current pricing page lists 500 MB/month TURN usage for the free tier and says no credit card is required.
-- The Open Relay signaling page has also advertised 20 GB/month TURN, which conflicts with the current pricing page. Treat the lower 500 MB figure as the safe planning limit until the account dashboard and provider confirm the actual allowance.
-- Do not enable paid overage or automatic recharge for the prototype.
-- Provider availability, terms, quotas, and native-client protocol compatibility must be checked before production use.
-
-References:
-- https://www.metered.ca/tools/openrelay/webrtc-signaling-server/
-- https://www.metered.ca/pricing
-- https://www.metered.ca/realtime-messaging
-
-### Option B: Self-operated signaling relay
-
-A small WebSocket relay can forward room-scoped signaling messages without owning rooms or game state. However, it still needs a publicly reachable host, deployment, TLS, monitoring, abuse controls, and maintenance. “Self-hosted” does not mean “free to operate” unless an existing free hosting allowance is sufficient and its limits are acceptable.
-
-### Option C: Cloudflare Durable Objects
-
-Durable Objects can provide stateful WebSocket coordination and are available on a Workers Free plan. This is a candidate for a future minimal signaling/rendezvous relay, not a requirement for host-owned room management. The application would still need to implement signaling message routing, short-lived room lookup, authentication, and abuse controls. Free-plan limits and possible overages must be reviewed.
-
-Reference: https://developers.cloudflare.com/durable-objects/
-
-### Option D: Out-of-band signaling
-
-For a controlled lab test, host and client can exchange offer/answer and ICE payloads through copy/paste or another messaging channel. This avoids a hosted signaling relay but is cumbersome and is not the intended consumer UX.
+Any later provider must remain a connection-bootstrap component only. It must not own rooms, seats, admission, or game state. Verify quotas, terms, credential restrictions, and TURN costs before adoption.
 
 ## 8. Platform integration
 
@@ -194,12 +180,12 @@ Keep invitation payloads independent of libdatachannel-specific types. A WebRTC 
 
 ## 12. Validation plan
 
-- Windows host -> Android client on the same LAN.
-- Android host -> Windows client on the same LAN.
-- Both host directions across different internet connections.
-- Invitation opened by link and by pasted text on both platforms.
-- QR displayed on each host platform and read using a standard device camera/QR feature.
-- Test signaling through Metered using raw WebSocket from a native C++ client; do not assume SDK interoperability.
+- Windows host -> Android client on the same LAN using direct QR/text/file offer-answer exchange.
+- Android host -> Windows client on the same LAN using the same exchange.
+- Test both host directions across different internet connections with no STUN/TURN; record success and failure conditions.
+- Measure SDP/ICE payload size and QR readability; verify text/file fallback.
+- Test non-trickle ICE gathering-complete exchange, then assess whether trickle updates are necessary.
+- Confirm beta mode makes no external signaling, STUN, or TURN requests.
 - Verify invalid, expired, replayed, and revoked invitation handling.
 - Verify four clients can join one host and clients never communicate directly.
 - Record whether each test uses direct ICE, STUN, or TURN; do not claim universal connectivity from a single successful network.
