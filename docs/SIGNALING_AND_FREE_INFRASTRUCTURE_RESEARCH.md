@@ -1,102 +1,81 @@
 # Signaling and Free Infrastructure Research
 
 Research date: 2026-12-20
-Status: desk research; no account signup, service integration, or network test has been performed.
+Status: desk research; no service account, integration, or network test has been performed.
 
-## 1. Scope and non-goal
+## 1. Beta decision: no mandatory external service
 
-Napoleon rooms are owned and managed by the host application. This research does not select or build a separate room-management server.
+The beta target is private-group multiplayer using direct exchange of connection data between users. The beta must not require a hosted room manager, signaling relay, STUN service, or TURN relay.
 
-The only potential external role considered here is connection bootstrap:
-- relay WebRTC SDP offer/answer and ICE candidate messages;
-- optionally provide STUN/TURN configuration or TURN relay;
-- optionally resolve a short invitation code to a currently active signaling session.
+The host application remains the sole owner of its room: it creates/closes the room, controls admission and seats, owns authoritative game state, and maintains up to four independent host-client PeerConnections.
 
-The external provider must not own room membership, player seats, admission decisions, game rules, or authoritative game state.
+A QR code, text payload, or file is only an out-of-band transfer format. It does not create network reachability by itself.
 
-## 2. Candidate A: Metered Realtime
+## 2. Direct two-way signaling exchange
 
-Official pages:
-- Signaling: https://www.metered.ca/tools/openrelay/webrtc-signaling-server/
-- Pricing: https://www.metered.ca/pricing
-- Realtime Messaging: https://www.metered.ca/realtime-messaging
+WebRTC does not mandate a signaling transport. Peers must exchange SDP offer/answer and ICE candidate information, but this can be carried by QR, copy/paste, or file exchange.
 
-Published capabilities:
-- Managed WebSocket signaling service.
-- Channels, presence, and direct messages.
-- SDP/ICE signaling is the stated WebRTC use case.
-- Raw JSON-over-WebSocket protocol is documented at `wss://rms.metered.ca/v1?key=...`, so a native C++ client can potentially implement the protocol without the JavaScript SDK.
-- Provider documentation says TURN credentials can be included in the welcome message.
+Beta procedure:
+1. Host creates an offer for one client PeerConnection.
+2. Host waits for ICE gathering to complete and exports the offer plus candidates.
+3. Client imports the offer, confirms host/room details, creates an answer, waits for ICE gathering to complete, and exports the answer plus candidates.
+4. Host imports the answer and applies it to that client's PeerConnection.
+5. Repeat independently for each client.
 
-Published free limits:
-- Realtime Messaging: 100 peak concurrent connections and 100,000 messages/month.
-- The pricing page currently lists 500 MB/month TURN usage on the free tier, $0/month, no credit card, and hard caps for free usage.
-- The signaling page currently also advertises 20 GB/month free TURN. This conflicts with the pricing page. Use 500 MB as the conservative planning limit and confirm the actual account dashboard/terms before relying on TURN.
-- Never enable paid overage or automatic recharge for the lab prototype.
+Start with non-trickle ICE so each direction exchanges one complete payload. This simplifies manual transfer but may increase setup time and payload size. Measure before committing to one QR per direction. Text/file export and import must be available if QR is too large.
 
-Assessment:
-- Best first managed-signaling candidate for a quick native WebSocket interoperability test.
-- It is not a room server in the Napoleon architecture; use one opaque channel/session per host room and keep admission/seat decisions on the host.
-- Do not embed a provider secret in the distributed app. Determine whether a publishable key can be restricted sufficiently, and whether scoped short-lived tokens can be minted without introducing a new backend.
-- The raw protocol is documented, but compatibility with libdatachannel's C++ PeerConnection lifecycle and trickle ICE callbacks has not been tested.
-- Free signaling quota appears generous for five-player hobby sessions, but TURN bandwidth is the likely constrained resource.
+Official background:
+- https://webrtc.org/getting-started/peer-connections
+- https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Signaling_and_video_calling
 
-## 3. Candidate B: Cloudflare Durable Objects
+## 3. Important limitation: signaling is not NAT traversal
 
-Official pages:
-- Overview: https://developers.cloudflare.com/durable-objects/
-- Pricing: https://developers.cloudflare.com/durable-objects/platform/pricing/
-- Limits: https://developers.cloudflare.com/durable-objects/platform/limits/
+Direct QR/text/file exchange eliminates the need for a signaling server, but it does not provide STUN or TURN.
 
-Published capabilities:
-- Stateful serverless coordination for multiple clients.
-- WebSocket support and WebSocket hibernation.
-- SQLite-backed Durable Objects are available on the Workers Free plan.
-- Free plan published limits include 100,000 requests/day and 13,000 GB-s/day; review the current pricing and limits pages before deployment.
+Without STUN, the application may only know local host candidates and other locally available addresses. Across separate home/mobile networks, direct connection may fail due to NAT or firewall restrictions. A usable global IPv6 path, router port forwarding, or another reachable network configuration may be needed. TURN is excluded from the strict no-service beta baseline.
 
-Assessment:
-- Strong candidate if the project later wants to own the signaling protocol and invitation-code resolver.
-- Requires writing and maintaining the WebSocket signaling relay, authentication, expiration, rate limits, abuse protection, and deployment.
-- Does not itself provide TURN relay. A separate STUN/TURN path is still needed.
-- It should store only ephemeral room lookup/session routing data, not become the authoritative owner of the Napoleon room.
+Official references:
+- https://webrtc.org/getting-started/peer-connections
+- https://webrtc.org/getting-started/turn-server
 
-## 4. Candidate C: Out-of-band signaling
+Product requirements:
+- Same-LAN play is the first required test target.
+- Cross-network direct connection is best-effort and must not be promised universally.
+- No silent fallback to a third-party service or paid service.
+- If feedback later shows that ordinary cross-network play is essential, propose optional managed signaling and STUN/TURN for a later release.
 
-For a lab-only test, host and client can exchange SDP and ICE payloads manually through copy/paste or an existing messenger.
+## 4. Later-release service candidates only
 
-Advantages:
-- No signaling service account or hosted relay required.
-- Useful to isolate and debug libdatachannel PeerConnection behavior.
+These are not beta dependencies.
 
-Disadvantages:
-- Poor user experience.
-- Trickle ICE can generate multiple candidate updates, making manual exchange cumbersome.
-- Not suitable as the intended public multiplayer invitation flow.
+### Metered Realtime
+Potential managed WebSocket signaling provider. Raw WebSocket protocol may be usable from native C++, but quotas and TURN allowances must be rechecked before any later adoption.
 
-## 5. Candidate D: Self-operated WebSocket relay
+### Cloudflare Durable Objects
+Potential platform for a project-operated signaling/rendezvous relay. Requires implementation, deployment, authentication, rate limits, and maintenance. Does not provide TURN relay by itself.
 
-A small WebSocket relay can forward signaling messages without owning game rooms. However, it still requires a publicly reachable host, TLS, deployment, monitoring, abuse controls, and maintenance. Hosting on the Windows host's own machine is not a general internet solution because inbound reachability and NAT/firewall configuration cannot be assumed.
+### Self-operated WebSocket relay
+Can forward signaling only, without owning the game room. Still requires public hosting, TLS, monitoring, abuse controls, and maintenance.
 
-This is not the first choice unless a genuinely free, reliable hosting allowance is identified and validated.
+## 5. Recommendation
 
-## 6. Recommendation
+1. Freeze the beta requirement as no mandatory external service.
+2. Define a provider-independent, versioned signaling payload.
+3. Implement host offer export and answer import; client offer import and answer export.
+4. Support QR display plus text/file fallbacks on both Windows and Android.
+5. Test both host directions on the same LAN.
+6. Test cross-network cases separately and document NAT/firewall limitations.
+7. Revisit managed signaling/STUN/TURN only after beta feedback.
 
-1. Keep room creation, lifecycle, player list, admission, seats, and game state inside the host app.
-2. For the first internet signaling proof of concept, test Metered Realtime raw WebSocket with a native C++ client.
-3. Test direct ICE first. Test TURN only where direct connectivity fails.
-4. Keep the signaling interface provider-neutral so Metered can be replaced with Cloudflare Durable Objects or a self-operated relay later.
-5. Do not require an external service for same-LAN testing.
-6. Do not claim free end-to-end service until actual account quotas, terms, connection behavior, and Windows/Android interoperability are verified.
+## 6. Proof-of-concept checklist
 
-## 7. Required proof-of-concept tests
-
-- Connect two native C++ WebSocket clients to Metered Realtime.
-- Subscribe and exchange a room-scoped message with correlation IDs.
-- Implement host-side signaling session and one client.
-- Exchange SDP offer/answer and trickle ICE candidates through the service.
-- Establish a libdatachannel DataChannel and send a small reliable ordered message.
-- Verify host-side admission and seat binding independently of provider presence.
-- Add Android NDK/JNI client and test both host directions.
-- Test service interruption before and after PeerConnection establishment.
-- Confirm TURN quota and whether TURN credentials are usable by libdatachannel.
-- Test quota exhaustion behavior; ensure no paid overage can occur.
+- [ ] Versioned offer/answer envelope and validation.
+- [ ] Nonce, expiry, room/session binding, and one-time use.
+- [ ] Payload compression/encoding and size measurements.
+- [ ] QR readability on phone and Windows displays.
+- [ ] Text copy/paste and file import/export.
+- [ ] Windows host -> Android client, same LAN.
+- [ ] Android host -> Windows client, same LAN.
+- [ ] Two clients, then four clients, each with an independent host PeerConnection.
+- [ ] No external signaling/STUN/TURN network requests in beta mode.
+- [ ] Record cross-network outcomes by topology; do not infer universal connectivity.
