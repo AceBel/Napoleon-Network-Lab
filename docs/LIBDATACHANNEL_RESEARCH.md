@@ -54,8 +54,8 @@ Important distinction: the library includes WebSocket APIs, but it does not prov
 - The project README lists Android as a supported platform.
 - Android NDK builds use the NDK CMake toolchain and an ABI-specific build, for example `arm64-v8a`; Android's official documentation recommends the NDK toolchain file for command-line CMake builds.
 - The project supports a reduced Data-Channel-only build with `NO_MEDIA`. WebSocket support can separately be disabled with `NO_WEBSOCKET` if signaling is implemented elsewhere.
-- The current upstream CMake project file identifies version 0.25.0. Pin an explicit release/tag or commit for reproducible builds rather than tracking `master`.
-- The exact current Android NDK build recipe, minimum API level, ABI set, and dependency configuration still need to be proven in our own build.
+- **PoC dependency pin: libdatachannel v0.25.0, upstream commit `af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc`** (release published 2026-11-29). Use this exact commit for reproducible experiments; do not track `master`. This is a PoC pin, not production approval.
+- The exact Android NDK build recipe, minimum API level, ABI set, and dependency configuration still need to be proven in our own build. The device ABI must be queried before choosing the single ABI to build.
 
 Recommended integration shape:
 - Keep a small C++ transport adapter as the only code that directly depends on libdatachannel.
@@ -91,4 +91,4 @@ See [POC_VALIDATION_PLAN.md](POC_VALIDATION_PLAN.md) for the staged test procedu
 
 ## Decision at this stage
 
-Proceed with a libdatachannel-only proof of concept. Do not add yojimbo at this stage. This is a candidate selection for validation, not yet a production dependency approval.
+Proceed with a libdatachannel-only proof of concept pinned to v0.25.0 (`af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc`). For the DataChannel-only experiment, evaluate `NO_MEDIA=ON`, `NO_WEBSOCKET=ON`, `NO_EXAMPLES=ON`, and `NO_TESTS=ON`; confirm the actual generated targets and dependency graph during the first build. Do not add yojimbo. This is a reproducible PoC dependency pin, not production dependency approval.
