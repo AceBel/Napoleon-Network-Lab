@@ -80,7 +80,7 @@ A room invitation and a WebRTC offer are different:
 Directly exchanging SDP/ICE removes the need for a signaling server, but does not remove NAT traversal requirements. Without STUN, peers may only have local host candidates or other locally available addresses. Across separate home/mobile networks, direct connectivity may fail unless usable global IPv6, router port forwarding, or another reachable path exists. TURN relay is excluded from the strict no-service beta.
 
 Therefore:
-- Same-LAN play is the first required test target.
+- Same-LAN play is a useful test case when available, but it is not a prerequisite for the developer's proof of concept.
 - Cross-network play is best-effort; do not promise universal connectivity.
 - Do not silently fall back to paid or third-party services.
 - If ordinary cross-network play becomes a beta blocker, propose an explicit later-release option for signaling/STUN/TURN.
@@ -180,9 +180,11 @@ Keep invitation payloads independent of libdatachannel-specific types. A WebRTC 
 
 ## 12. Validation plan
 
-- Windows host -> Android client on the same LAN using direct QR/text/file offer-answer exchange.
-- Android host -> Windows client on the same LAN using the same exchange.
-- Test both host directions across different internet connections with no STUN/TURN; record success and failure conditions.
+- Windows host/client local-process test on one PC to validate basic SDP/ICE and DataChannel behavior without requiring a second device.
+- Windows host -> Android client using direct QR/text/file offer-answer exchange; use separate networks if available.
+- Android host -> Windows client using the same exchange; use separate networks if available.
+- Same-LAN tests are optional when the environment permits, not a prerequisite.
+- Test available cross-network combinations with no STUN/TURN; record success and failure conditions.
 - Measure SDP/ICE payload size and QR readability; verify text/file fallback.
 - Test non-trickle ICE gathering-complete exchange, then assess whether trickle updates are necessary.
 - Confirm beta mode makes no external signaling, STUN, or TURN requests.
