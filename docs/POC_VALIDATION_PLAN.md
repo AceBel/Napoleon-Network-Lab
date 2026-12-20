@@ -1,0 +1,111 @@
+# Proof-of-Concept Validation Plan
+
+Date: 2026-12-20
+Status: proposed execution plan; no build or runtime test has been performed.
+
+## 1. Constraints and goals
+
+The developer can use a Windows PC and an Android device, but cannot arrange a same-LAN multiplayer test. The Android device has approximately 8 GB of free storage and is not high-performance.
+
+The proof of concept must therefore:
+- avoid making a same-LAN test a prerequisite or acceptance gate;
+- keep Android installation size, CPU use, memory use, and test data small;
+- validate the transport separately from the full Napoleon game;
+- never report a test as passed unless it was actually executed and its environment recorded.
+
+The beta product requirement remains no mandatory external signaling, STUN, or TURN service. This constraint is independent of the validation plan.
+
+## 2. Test stages
+
+### Stage A — Windows-only local transport test
+
+Run two independent Windows processes on the same PC:
+- Process H creates a host PeerConnection and DataChannel.
+- Process C creates a client PeerConnection and DataChannel.
+- Exchange complete offer/answer payloads through local files or clipboard.
+- Confirm ICE connection, DataChannel open, bidirectional text messages, ordered delivery, and clean close.
+
+This is a local-process test, not a same-LAN test. It validates basic SDP/ICE and DataChannel integration without requiring a second device or external service.
+
+Record:
+- pinned libdatachannel revision and build configuration;
+- Windows version, compiler, architecture;
+- offer/answer payload sizes and ICE gathering duration;
+- candidate types and selected candidate pair;
+- connection time, message results, and teardown result.
+
+### Stage B — Windows host with Android client
+
+Use the Windows PC as host and Android as client. Prefer a different-network arrangement if available (for example, PC broadband and Android mobile data), because this tests a more realistic path without requiring a shared LAN.
+
+Build only the Android ABI actually supported by the device. Do not bundle emulator ABIs, debug symbols, media components, or unused architectures in the test APK. Use a minimal test screen and short text messages only.
+
+Before building, record the device's Android version, supported ABI, and available storage. Do not assume arm64-v8a until verified.
+
+Test:
+- import offer by paste or file; QR is optional;
+- generate and export answer by paste or file;
+- apply answer on host;
+- DataChannel open and bidirectional text exchange;
+- app background/foreground and disconnect behavior.
+
+If direct connection fails, capture the ICE gathering result and candidate types. A failure across different networks without STUN/TURN is an expected possible outcome, not automatically a libdatachannel defect.
+
+### Stage C — Android host with Windows client
+
+Repeat the same protocol with Android creating the offer and Windows creating the answer. This checks that the bootstrap format and adapter are platform-neutral in both directions.
+
+### Stage D — Multiple clients
+
+Only after one-client tests pass, add independent client connections:
+- one host plus two clients;
+- then one host plus four clients;
+- verify that each client has a separate PeerConnection and no client-to-client traffic exists.
+
+### Stage E — Cross-network limitations
+
+Record direct-connection outcomes across available network combinations. Because beta excludes external STUN/TURN, do not promise connectivity through arbitrary NATs or firewalls. A usable globally reachable address, IPv6 path, or manual router configuration may be required.
+
+Do not add external services or silently enable STUN/TURN to make a test pass. Any such experiment requires a separately agreed scope.
+
+## 3. Android footprint controls
+
+- Use a dedicated minimal test app; do not install or modify the production game for transport experiments.
+- Build only the device's verified ABI.
+- Disable media and unused optional components in libdatachannel.
+- Keep test payloads and logs text-only and bounded.
+- Avoid retaining multiple APK copies on the device.
+- Measure the final APK size, installed size, peak memory, CPU use, and connection setup time rather than estimating them.
+- Provide a clear uninstall/cleanup step after testing.
+
+Approximately 8 GB free storage is not, by itself, a reason to defer Android testing. Actual package and runtime footprint must still be measured.
+
+## 4. Test evidence format
+
+For every run, record:
+- date and test ID;
+- host and client platform/version;
+- network type on each endpoint (same PC, same LAN, separate networks, mobile data, etc.);
+- whether any external service was enabled;
+- libdatachannel revision and build options;
+- offer/answer byte counts and ICE candidate types;
+- connection state transitions and selected candidate pair where available;
+- message send/receive results;
+- failure reason or logs with credentials, SDP, and ICE addresses redacted.
+
+Use three result states: PASS, FAIL, and NOT TESTED. Do not treat NOT TESTED as PASS.
+
+## 5. Immediate next actions
+
+1. Pin a specific libdatachannel release or commit after checking upstream build requirements and license notices.
+2. Build the smallest Windows x64 echo pair and run the local-process test.
+3. Confirm the Android device's OS version and ABI before selecting the NDK configuration.
+4. Build one Android ABI only and run the Windows-host/Android-client test.
+5. Run the reverse host direction.
+6. Expand to multiple clients only after the one-client path is stable.
+
+## 6. Current limitations
+
+No same-LAN test is available from the developer's environment. This plan deliberately does not make it a blocker. Windows local-process testing validates basic transport mechanics, but it does not substitute for a same-LAN or cross-network test on separate devices.
+
+A direct cross-network test may fail because the beta intentionally has no STUN/TURN service. Record the result and distinguish network reachability limitations from library/build defects.
