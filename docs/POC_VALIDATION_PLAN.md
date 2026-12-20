@@ -19,6 +19,17 @@ The beta product requirement remains no mandatory external signaling, STUN, or T
 
 ### Stage A — Windows-only local transport test
 
+First reuse the upstream v0.25.0 copy/paste example rather than writing a new transport sample. Source files: `examples/copy-paste/offerer.cpp`, `examples/copy-paste/answerer.cpp`, and `examples/copy-paste/README.md`. These examples already implement two independent console peers and manual out-of-band exchange without a signaling server. Preserve their MPL-2.0 notices if copied or modified.
+
+Build the library and only the two copy/paste targets from the pinned checkout. Suggested Windows x64 configuration:
+
+```powershell
+cmake -S . -B build-poc -DNO_MEDIA=ON -DNO_WEBSOCKET=ON -DNO_TESTS=ON -DNO_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build-poc --config Release --target datachannel-copy-paste-offerer datachannel-copy-paste-answerer
+```
+
+The upstream example exchanges the SDP description and ICE candidates as separate manual steps (trickle-style); this is only a library smoke test. It does not yet validate the planned single complete offer/answer envelope for the beta.
+
 Run two independent Windows processes on the same PC:
 - Process H creates a host PeerConnection and DataChannel.
 - Process C creates a client PeerConnection and DataChannel.
@@ -98,7 +109,7 @@ Use three result states: PASS, FAIL, and NOT TESTED. Do not treat NOT TESTED as 
 ## 5. Immediate next actions
 
 1. Use libdatachannel v0.25.0, upstream commit `af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc`, as the PoC pin; retain its MPL-2.0 notices and review bundled dependency licenses.
-2. Configure a DataChannel-only Release build (`NO_MEDIA=ON`, `NO_WEBSOCKET=ON`, `NO_EXAMPLES=ON`, `NO_TESTS=ON`), then verify the generated targets and dependency graph.
+2. Configure a DataChannel-only Release build (`NO_MEDIA=ON`, `NO_WEBSOCKET=ON`, `NO_TESTS=ON`). For Stage A, keep `NO_EXAMPLES=OFF` so the upstream copy/paste targets are available; build only those two targets. For Android, set `NO_EXAMPLES=ON`.
 3. Build the smallest Windows x64 echo pair and run the local-process test.
 4. Confirm the Android device's OS version and ABI before selecting the NDK configuration.
 5. Build one Android ABI only and run the Windows-host/Android-client test.
