@@ -110,7 +110,7 @@ Use three result states: PASS, FAIL, and NOT TESTED. Do not treat NOT TESTED as 
 
 1. Use libdatachannel v0.25.0, upstream commit `af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc`, as the PoC pin; retain its MPL-2.0 notices and review bundled dependency licenses.
 2. Configure a DataChannel-only Release build (`NO_MEDIA=ON`, `NO_WEBSOCKET=ON`, `NO_TESTS=ON`). For Stage A, keep `NO_EXAMPLES=OFF` so the upstream copy/paste targets are available; build only those two targets. For Android, set `NO_EXAMPLES=ON`.
-3. Build the smallest Windows x64 echo pair and run the local-process test.
+3. Build and run the one-command Windows local WebRTC smoke test; confirm automatic SDP/ICE relay and DataChannel ping/pong.
 4. Confirm the Android device's OS version and ABI before selecting the NDK configuration.
 5. Build one Android ABI only and run the Windows-host/Android-client test.
 6. Run the reverse host direction.
