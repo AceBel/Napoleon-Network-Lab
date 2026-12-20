@@ -98,6 +98,7 @@ int main(int argc, char **argv) {
     auto pc = std::make_shared<rtc::PeerConnection>(rtc::Configuration{});
     std::atomic_bool stopCandidates{false};
     std::atomic_bool done{false};
+    std::atomic_bool success{false};
     std::atomic_bool descriptionApplied{false};
 
     pc->onLocalDescription([&](rtc::Description description) {
@@ -136,6 +137,7 @@ int main(int argc, char **argv) {
             if (std::holds_alternative<std::string>(message) &&
                 std::get<std::string>(message) == "pong-from-client") {
                 std::cout << "[HOST RECEIVED] pong-from-client\n";
+                success = true;
                 done = true;
             }
         });
@@ -149,6 +151,7 @@ int main(int argc, char **argv) {
                     std::cout << "[CLIENT RECEIVED] ping-from-host\n";
                     remote->send("pong-from-client");
                     std::this_thread::sleep_for(300ms);
+                    success = true;
                     done = true;
                 }
             });
@@ -201,8 +204,7 @@ int main(int argc, char **argv) {
     if (candidateThreadStarted)
         candidateThread.join();
 
-    const bool passed = host ? done.load() && channel && channel->isOpen()
-                             : done.load() && channel && channel->isOpen();
+    const bool passed = success.load() && channel && channel->isOpen();
     if (!done.load())
         std::cerr << "FAIL: timed out waiting for process-to-process DataChannel ping/pong.\n";
     else if (passed)
