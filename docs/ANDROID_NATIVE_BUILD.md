@@ -56,7 +56,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-android-
 The script:
 1. Checks the exact NDK, CMake, MSYS2, Ninja, and libdatachannel revision before building.
 2. Initializes the pinned libdatachannel submodules without resetting or cleaning the checkout.
-3. Downloads the official OpenSSL 3.5.10 release archive into `third_party/build/openssl-3.5.10`.
+3. Downloads the official OpenSSL 3.5.10 release archive into `third_party/build/openssl-3.5.10` and verifies its published SHA-256 digest (`809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03`).
 4. Builds OpenSSL as static Android `arm64-v8a` libraries into `artifacts/android/arm64-v8a/openssl`.
 5. Cross-compiles libdatachannel as a Release shared library with media, WebSocket, tests, and examples disabled.
 6. Installs the library and headers into `artifacts/android/arm64-v8a/libdatachannel`.
