@@ -15,10 +15,10 @@ index 7b8d32d..0000000 100644
 +					endOfSdp = true;
 +					break;
 +				}
-+				if (line.find_first_not_of(" \\t\\r") == std::string::npos)
++				if (line.find_first_not_of(" \t\r") == std::string::npos)
 +					continue;
  				sdp += line;
- 				sdp += "\\r\\n";
+ 				sdp += "\r\n";
  			}
 +			if (!endOfSdp || sdp.empty()) {
 +				std::cerr << "SDP input was not terminated with END_SDP or was empty."
@@ -46,10 +46,10 @@ index ed20017..0000000 100644
 +					endOfSdp = true;
 +					break;
 +				}
-+				if (line.find_first_not_of(" \\t\\r") == std::string::npos)
++				if (line.find_first_not_of(" \t\r") == std::string::npos)
 +					continue;
  				sdp += line;
- 				sdp += "\\r\\n";
+ 				sdp += "\r\n";
  			}
 +			if (!endOfSdp || sdp.empty()) {
 +				std::cerr << "SDP input was not terminated with END_SDP or was empty."
