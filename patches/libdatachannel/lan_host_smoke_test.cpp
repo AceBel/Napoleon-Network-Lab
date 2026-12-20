@@ -8,11 +8,13 @@
 #include <cstdint>
 #include <cstring>
 #include <iostream>
+#include <exception>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
+#include <variant>
 
 #pragma comment(lib, "Ws2_32.lib")
 
@@ -36,17 +38,6 @@ bool sendAll(SOCKET socket, const char* data, size_t size) {
     return true;
 }
 
-bool receiveAll(SOCKET socket, char* data, size_t size) {
-    size_t received = 0;
-    while (received < size) {
-        int result = recv(socket, data + received,
-                          static_cast<int>(size - received), 0);
-        if (result <= 0) return false;
-        received += static_cast<size_t>(result);
-    }
-    return true;
-}
-
 bool sendFrame(char type, const std::string& payload) {
     if (payload.size() + 1 > kMaxFrameSize) return false;
 
@@ -63,23 +54,67 @@ bool sendFrame(char type, const std::string& payload) {
     return sendAll(g_client, frame.data(), frame.size());
 }
 
-bool receiveFrame(char& type, std::string& payload) {
-    uint32_t networkLength = 0;
-    if (!receiveAll(g_client,
-                    reinterpret_cast<char*>(&networkLength),
-                    sizeof(networkLength))) {
-        return false;
+enum class ReceiveResult {
+    Complete,
+    Timeout,
+    Error
+};
+
+// Preserve partial bytes when the socket receive timeout expires.
+ReceiveResult receiveFrame(char& type, std::string& payload) {
+    static char header[sizeof(uint32_t)]{};
+    static size_t headerReceived = 0;
+    static std::vector<char> buffer;
+    static size_t bodyReceived = 0;
+
+    while (headerReceived < sizeof(header)) {
+        int result = recv(g_client, header + headerReceived,
+                          static_cast<int>(sizeof(header) - headerReceived), 0);
+        if (result > 0) {
+            headerReceived += static_cast<size_t>(result);
+            continue;
+        }
+        if (result == 0) return ReceiveResult::Error;
+
+        const int error = WSAGetLastError();
+        if (error == WSAETIMEDOUT || error == WSAEWOULDBLOCK) {
+            return ReceiveResult::Timeout;
+        }
+        return ReceiveResult::Error;
     }
 
-    uint32_t length = ntohl(networkLength);
-    if (length == 0 || length > kMaxFrameSize) return false;
+    if (buffer.empty()) {
+        uint32_t networkLength = 0;
+        std::memcpy(&networkLength, header, sizeof(networkLength));
+        const uint32_t length = ntohl(networkLength);
+        if (length == 0 || length > kMaxFrameSize) {
+            return ReceiveResult::Error;
+        }
+        buffer.resize(length);
+    }
 
-    std::vector<char> buffer(length);
-    if (!receiveAll(g_client, buffer.data(), buffer.size())) return false;
+    while (bodyReceived < buffer.size()) {
+        int result = recv(g_client, buffer.data() + bodyReceived,
+                          static_cast<int>(buffer.size() - bodyReceived), 0);
+        if (result > 0) {
+            bodyReceived += static_cast<size_t>(result);
+            continue;
+        }
+        if (result == 0) return ReceiveResult::Error;
+
+        const int error = WSAGetLastError();
+        if (error == WSAETIMEDOUT || error == WSAEWOULDBLOCK) {
+            return ReceiveResult::Timeout;
+        }
+        return ReceiveResult::Error;
+    }
 
     type = buffer[0];
     payload.assign(buffer.data() + 1, buffer.size() - 1);
-    return true;
+    headerReceived = 0;
+    bodyReceived = 0;
+    buffer.clear();
+    return ReceiveResult::Complete;
 }
 
 SOCKET startServer() {
@@ -147,7 +182,6 @@ int main() {
 
     std::atomic<bool> answerReceived{false};
     std::atomic<bool> pongReceived{false};
-    std::atomic<bool> channelOpen{false};
     std::atomic<bool> connectionFailed{false};
 
     std::mutex candidateMutex;
@@ -171,14 +205,12 @@ int main() {
     pc->onStateChange([&](rtc::PeerConnection::State state) {
         std::cout << "[WebRTC] " << state << '\n';
         if (state == rtc::PeerConnection::State::Failed ||
-            state == rtc::PeerConnection::State::Disconnected ||
             state == rtc::PeerConnection::State::Closed) {
             connectionFailed = true;
         }
     });
 
     dc->onOpen([&]() {
-        channelOpen = true;
         std::cout << "[DATA] DataChannel open. Sending ping.\n";
         if (!dc->send("ping-from-host")) {
             std::cerr << "[DATA] Failed to send ping.\n";
@@ -204,13 +236,13 @@ int main() {
         char type = 0;
         std::string payload;
 
-        if (!receiveFrame(type, payload)) {
-            int error = WSAGetLastError();
-            if (error == WSAETIMEDOUT || error == WSAEWOULDBLOCK) {
-                continue;
-            }
+        const ReceiveResult receiveResult = receiveFrame(type, payload);
+        if (receiveResult == ReceiveResult::Timeout) {
+            continue;
+        }
+        if (receiveResult == ReceiveResult::Error) {
             std::cerr << "[TCP] Client disconnected or receive failed. Error: "
-                      << error << '\n';
+                      << WSAGetLastError() << '\\n';
             break;
         }
 
