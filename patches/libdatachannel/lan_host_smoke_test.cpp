@@ -250,15 +250,9 @@ int main() {
         }
     });
 
-    std::cout << "[SIGNAL] Calling setLocalDescription(Offer).\n";
-    try {
-        pc->setLocalDescription(rtc::Description::Type::Offer);
-        std::cout << "[SIGNAL] setLocalDescription(Offer) returned.\n";
-    } catch (const std::exception& e) {
-        std::cerr << "[ERROR] setLocalDescription(Offer): "
-                  << e.what() << '\n';
-        connectionFailed = true;
-    }
+    // createDataChannel() triggers the initial local Offer automatically.
+    // Send that Offer from onLocalDescription(); do not call setLocalDescription()
+    // again here, or libdatachannel will reject the duplicate Offer.
 
     const auto deadline = std::chrono::steady_clock::now() + kTimeout;
 
