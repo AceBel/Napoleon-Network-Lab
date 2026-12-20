@@ -27,12 +27,6 @@ for tool in perl make tar curl sha256sum awk; do
     fi
 done
 
-if ! perl -MText::Template -e 1 >/dev/null 2>&1; then
-    echo "ERROR: Perl module Text::Template is missing." >&2
-    echo "In the MSYS2 MSYS terminal run: pacman -S --needed perl-Text-Template" >&2
-    exit 2
-fi
-
 if [[ ! -x "$TOOLCHAIN_BIN/clang.exe" || ! -x "$TOOLCHAIN_BIN/llvm-ar.exe" ]]; then
     echo "ERROR: Android NDK Windows LLVM toolchain not found: $TOOLCHAIN_BIN" >&2
     exit 2
