@@ -78,7 +78,7 @@ Copy-Item -LiteralPath $SmokeTemplate -Destination $SmokeSource -Force
 # Add the separate-process test target without modifying upstream files other than
 # the dedicated test source and this CMakeLists.txt entry.
 if (-not (Select-String -Path $CopyPasteCMake -Pattern "datachannel-process-smoke-test" -Quiet)) {
-    Add-Content -LiteralPath $CopyPasteCMake -Value @"
+    Add-Content -LiteralPath $CopyPasteCMake -Value @'
 
 add_executable(datachannel-process-smoke-test process_smoke_test.cpp)
 set_target_properties(datachannel-process-smoke-test PROPERTIES CXX_STANDARD 17)
@@ -91,19 +91,19 @@ if(MSVC)
         $<TARGET_FILE_DIR:datachannel-process-smoke-test>
     )
 endif()
-"@
+'@
 }
 $ProcessSmokeTemplate = Join-Path $RepositoryRoot "patches\libdatachannel\process_smoke_test.cpp"
 Copy-Item -LiteralPath $ProcessSmokeTemplate -Destination $ProcessSmokeSource -Force
 
-Write-Host "[1/3] Configuring the pinned DataChannel-only build..."
+Write-Host "[1/4] Configuring the pinned DataChannel-only build..."
 $ConfigureArgs = @("-S", $SourceDirectory, "-B", $BuildDirectory, "-DNO_MEDIA=ON", "-DNO_WEBSOCKET=ON", "-DNO_TESTS=ON", "-DNO_EXAMPLES=OFF", "-DCMAKE_BUILD_TYPE=Release")
 & $CMake @ConfigureArgs
 if ($LASTEXITCODE -ne 0) {
     throw "CMake configuration failed."
 }
 
-Write-Host "[2/3] Building the automated local smoke test..."
+Write-Host "[2/4] Building the automated local smoke test..."
 & $CMake --build $BuildDirectory --config Release --target datachannel-local-smoke-test datachannel-process-smoke-test --parallel
 if ($LASTEXITCODE -ne 0) {
     throw "Building datachannel-local-smoke-test failed."
@@ -114,7 +114,7 @@ if (-not $Executable) {
     throw "The smoke-test executable was not found under $BuildDirectory."
 }
 
-Write-Host "[3/3] Running the automatic offer/answer, ICE, and DataChannel test..."
+Write-Host "[3/4] Running the automatic offer/answer, ICE, and DataChannel test..."
 & $Executable.FullName
 $TestExitCode = $LASTEXITCODE
 
