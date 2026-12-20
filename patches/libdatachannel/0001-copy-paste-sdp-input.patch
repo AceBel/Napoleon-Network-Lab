@@ -1,0 +1,63 @@
+diff --git a/examples/copy-paste/offerer.cpp b/examples/copy-paste/offerer.cpp
+index 7b8d32d..0000000 100644
+--- a/examples/copy-paste/offerer.cpp
++++ b/examples/copy-paste/offerer.cpp
+@@ -88,12 +88,25 @@
+ 		case 1: {
+ 			// Parse Description
+-			std::cout << "[Description]: ";
++			std::cout << "[Description] (paste SDP, then enter END_SDP on its own line): ";
+ 			std::string sdp, line;
+-			while (getline(std::cin, line) && !line.empty()) {
++			bool endOfSdp = false;
++			while (std::getline(std::cin, line)) {
++				if (line == "END_SDP") {
++					endOfSdp = true;
++					break;
++				}
++				if (line.find_first_not_of(" \t\r") == std::string::npos)
++					continue;
+ 				sdp += line;
+ 				sdp += "\r\n";
+ 			}
++			if (!endOfSdp || sdp.empty()) {
++				std::cerr << "SDP input was not terminated with END_SDP or was empty."
++				          << std::endl;
++				exit = true;
++				break;
++			}
+ 			pc->setRemoteDescription(sdp);
+ 			break;
+ 		}
+diff --git a/examples/copy-paste/answerer.cpp b/examples/copy-paste/answerer.cpp
+index ed20017..0000000 100644
+--- a/examples/copy-paste/answerer.cpp
++++ b/examples/copy-paste/answerer.cpp
+@@ -89,12 +89,25 @@
+ 		case 1: {
+ 			// Parse Description
+-			std::cout << "[Description]: ";
++			std::cout << "[Description] (paste SDP, then enter END_SDP on its own line): ";
+ 			std::string sdp, line;
+-			while (getline(std::cin, line) && !line.empty()) {
++			bool endOfSdp = false;
++			while (std::getline(std::cin, line)) {
++				if (line == "END_SDP") {
++					endOfSdp = true;
++					break;
++				}
++				if (line.find_first_not_of(" \t\r") == std::string::npos)
++					continue;
+ 				sdp += line;
+ 				sdp += "\r\n";
+ 			}
++			if (!endOfSdp || sdp.empty()) {
++				std::cerr << "SDP input was not terminated with END_SDP or was empty."
++				          << std::endl;
++				exit = true;
++				break;
++			}
+ 			std::cout << sdp;
+ 			pc->setRemoteDescription(sdp);
+ 			break;
+ 		}
