@@ -63,7 +63,7 @@ Can forward signaling only, without owning the game room. Still requires public 
 2. Define a provider-independent, versioned signaling payload.
 3. Implement host offer export and answer import; client offer import and answer export.
 4. Support QR display plus text/file fallbacks on both Windows and Android.
-5. Test both host directions on the same LAN.
+5. Test both host directions using the network arrangements available; same-LAN tests are optional.
 6. Test cross-network cases separately and document NAT/firewall limitations.
 7. Revisit managed signaling/STUN/TURN only after beta feedback.
 
