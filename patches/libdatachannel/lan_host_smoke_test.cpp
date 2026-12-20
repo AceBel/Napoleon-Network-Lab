@@ -22,7 +22,8 @@ namespace {
 
 constexpr uint16_t kPort = 39000;
 constexpr uint32_t kMaxFrameSize = 1024 * 1024;
-constexpr auto kTimeout = std::chrono::seconds(30);
+// Allow ample time for a person to switch to Android and press the connect button.
+constexpr auto kTimeout = std::chrono::seconds(180);
 
 SOCKET g_client = INVALID_SOCKET;
 std::mutex g_sendMutex;
@@ -61,7 +62,9 @@ enum class ReceiveResult {
 };
 
 // Preserve partial bytes when the socket receive timeout expires.
-ReceiveResult receiveFrame(char& type, std::string& payload) {
+// socketError is captured here because WSAGetLastError() is thread-local.
+ReceiveResult receiveFrame(char& type, std::string& payload, int& socketError) {
+    socketError = 0;
     static char header[sizeof(uint32_t)]{};
     static size_t headerReceived = 0;
     static std::vector<char> buffer;
@@ -76,8 +79,8 @@ ReceiveResult receiveFrame(char& type, std::string& payload) {
         }
         if (result == 0) return ReceiveResult::Error;
 
-        const int error = WSAGetLastError();
-        if (error == WSAETIMEDOUT || error == WSAEWOULDBLOCK) {
+        socketError = WSAGetLastError();
+        if (socketError == WSAETIMEDOUT || socketError == WSAEWOULDBLOCK) {
             return ReceiveResult::Timeout;
         }
         return ReceiveResult::Error;
@@ -102,8 +105,8 @@ ReceiveResult receiveFrame(char& type, std::string& payload) {
         }
         if (result == 0) return ReceiveResult::Error;
 
-        const int error = WSAGetLastError();
-        if (error == WSAETIMEDOUT || error == WSAEWOULDBLOCK) {
+        socketError = WSAGetLastError();
+        if (socketError == WSAETIMEDOUT || socketError == WSAEWOULDBLOCK) {
             return ReceiveResult::Timeout;
         }
         return ReceiveResult::Error;
@@ -153,19 +156,26 @@ int main() {
 
     SOCKET server = startServer();
     if (server == INVALID_SOCKET) {
-        std::cerr << "ERROR: TCP server startup failed.\n";
+        std::cerr << "ERROR: TCP server startup failed. WSA error: "
+                  << WSAGetLastError() << '\n';
         WSACleanup();
         return 1;
     }
 
     std::cout << "[TCP] Waiting for Android on port "
               << kPort << "...\n";
+    std::cout << "[TCP] Waiting for the Android connection button; "
+                 "the 180-second WebRTC timeout starts after TCP connects.\n";
 
+    // Intentionally wait without a short timeout: the user may need time to
+    // switch devices and operate the Android app before making the connection.
     g_client = accept(server, nullptr, nullptr);
+    const int acceptError = g_client == INVALID_SOCKET ? WSAGetLastError() : 0;
     closesocket(server);
 
     if (g_client == INVALID_SOCKET) {
-        std::cerr << "ERROR: accept failed.\n";
+        std::cerr << "ERROR: accept failed. WSA error: "
+                  << acceptError << '\n';
         WSACleanup();
         return 1;
     }
@@ -183,22 +193,35 @@ int main() {
     std::atomic<bool> answerReceived{false};
     std::atomic<bool> pongReceived{false};
     std::atomic<bool> connectionFailed{false};
+    std::atomic<unsigned int> localDescriptionCallbacks{0};
+    std::atomic<unsigned int> localCandidateCallbacks{0};
 
     std::mutex candidateMutex;
     std::vector<std::string> pendingCandidates;
 
-    pc->onLocalDescription([](rtc::Description description) {
-        std::string sdp = std::string(description);
+    pc->onLocalDescription([&](rtc::Description description) {
+        const unsigned int callbackNumber = ++localDescriptionCallbacks;
+        const std::string sdp = std::string(description);
+        std::cout << "[SIGNAL] Local-description callback #"
+                  << callbackNumber << " invoked; SDP bytes=" << sdp.size()
+                  << ". Sending Offer frame.\n";
         if (!sendFrame('O', sdp)) {
-            std::cerr << "[TCP] Failed to send Offer.\n";
+            std::cerr << "[TCP] Failed to send Offer. WSA error: "
+                      << WSAGetLastError() << '\n';
         } else {
-            std::cout << "[SIGNAL] Offer sent.\n";
+            std::cout << "[SIGNAL] Offer frame sent.\n";
         }
     });
 
-    pc->onLocalCandidate([](rtc::Candidate candidate) {
-        if (!sendFrame('C', std::string(candidate))) {
-            std::cerr << "[TCP] Failed to send ICE candidate.\n";
+    pc->onLocalCandidate([&](rtc::Candidate candidate) {
+        const unsigned int callbackNumber = ++localCandidateCallbacks;
+        const std::string candidateText = std::string(candidate);
+        std::cout << "[ICE] Local-candidate callback #"
+                  << callbackNumber << " invoked; bytes="
+                  << candidateText.size() << ".\n";
+        if (!sendFrame('C', candidateText)) {
+            std::cerr << "[TCP] Failed to send ICE candidate. WSA error: "
+                      << WSAGetLastError() << '\n';
         }
     });
 
@@ -227,7 +250,15 @@ int main() {
         }
     });
 
-    pc->setLocalDescription(rtc::Description::Type::Offer);
+    std::cout << "[SIGNAL] Calling setLocalDescription(Offer).\n";
+    try {
+        pc->setLocalDescription(rtc::Description::Type::Offer);
+        std::cout << "[SIGNAL] setLocalDescription(Offer) returned.\n";
+    } catch (const std::exception& e) {
+        std::cerr << "[ERROR] setLocalDescription(Offer): "
+                  << e.what() << '\n';
+        connectionFailed = true;
+    }
 
     const auto deadline = std::chrono::steady_clock::now() + kTimeout;
 
@@ -235,19 +266,28 @@ int main() {
            std::chrono::steady_clock::now() < deadline) {
         char type = 0;
         std::string payload;
+        int socketError = 0;
 
-        const ReceiveResult receiveResult = receiveFrame(type, payload);
+        const ReceiveResult receiveResult = receiveFrame(type, payload, socketError);
         if (receiveResult == ReceiveResult::Timeout) {
             continue;
         }
         if (receiveResult == ReceiveResult::Error) {
-            std::cerr << "[TCP] Client disconnected or receive failed. Error: "
-                      << WSAGetLastError() << '\n';
+            if (socketError == 0) {
+                std::cerr << "[TCP] Android closed the connection.\n";
+            } else {
+                std::cerr << "[TCP] Receive failed. WSA error: "
+                          << socketError << '\n';
+            }
             break;
         }
 
+        std::cout << "[TCP] Received frame type='" << type
+                  << "', payload bytes=" << payload.size() << ".\n";
+
         try {
             if (type == 'A') {
+                std::cout << "[SIGNAL] Applying Android Answer.\n";
                 pc->setRemoteDescription(
                     rtc::Description(payload, rtc::Description::Type::Answer));
                 answerReceived = true;
@@ -257,13 +297,18 @@ int main() {
                 for (const auto& candidate : pendingCandidates) {
                     pc->addRemoteCandidate(rtc::Candidate(candidate));
                 }
+                std::cout << "[ICE] Applied " << pendingCandidates.size()
+                          << " queued Android candidate(s).\n";
                 pendingCandidates.clear();
             } else if (type == 'C') {
                 if (answerReceived) {
                     pc->addRemoteCandidate(rtc::Candidate(payload));
+                    std::cout << "[ICE] Android candidate applied.\n";
                 } else {
                     std::lock_guard<std::mutex> lock(candidateMutex);
                     pendingCandidates.push_back(payload);
+                    std::cout << "[ICE] Android candidate queued; count="
+                              << pendingCandidates.size() << ".\n";
                 }
             } else {
                 std::cerr << "[SIGNAL] Unknown message type: "
@@ -276,7 +321,19 @@ int main() {
         }
     }
 
-    bool success = pongReceived;
+    if (!pongReceived && !connectionFailed &&
+        std::chrono::steady_clock::now() >= deadline) {
+        std::cerr << "[TIMEOUT] 180-second WebRTC exchange deadline expired.\n";
+    }
+
+    std::cout << "[DIAGNOSTIC] Local-description callbacks="
+              << localDescriptionCallbacks.load()
+              << ", local-candidate callbacks="
+              << localCandidateCallbacks.load()
+              << ", Answer received=" << (answerReceived ? "yes" : "no")
+              << ", Pong received=" << (pongReceived ? "yes" : "no") << ".\n";
+
+    const bool success = pongReceived;
 
     if (success) {
         std::cout << "PASS: Windows-Android LAN DataChannel exchange completed.\n";
