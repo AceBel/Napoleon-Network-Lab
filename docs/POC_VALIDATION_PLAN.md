@@ -110,7 +110,7 @@ Use three result states: PASS, FAIL, and NOT TESTED. Do not treat NOT TESTED as 
 
 1. Use libdatachannel v0.25.0, upstream commit `af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc`, as the PoC pin; retain its MPL-2.0 notices and review bundled dependency licenses.
 2. Configure a DataChannel-only Release build (`NO_MEDIA=ON`, `NO_WEBSOCKET=ON`, `NO_TESTS=ON`). For Stage A, keep `NO_EXAMPLES=OFF` so the upstream copy/paste targets are available; build only those two targets. For Android, set `NO_EXAMPLES=ON`.
-3. Build and run the one-command Windows local WebRTC smoke test; confirm automatic SDP/ICE relay and DataChannel ping/pong.
+3. Build and run the one-command Windows local WebRTC smoke tests. First confirm automatic SDP/ICE relay and DataChannel ping/pong between two PeerConnections in one process; then confirm the same exchange between two independently launched processes using a local file-based signaling mailbox. The mailbox is test harness plumbing only, not a proposed production signaling design.
 4. Confirm the Android device's OS version and ABI before selecting the NDK configuration.
 5. Build one Android ABI only and run the Windows-host/Android-client test.
 6. Run the reverse host direction.
@@ -118,6 +118,6 @@ Use three result states: PASS, FAIL, and NOT TESTED. Do not treat NOT TESTED as 
 
 ## 6. Current limitations
 
-No same-LAN test is available from the developer's environment. This plan deliberately does not make it a blocker. Windows local-process testing validates basic transport mechanics, but it does not substitute for a same-LAN or cross-network test on separate devices.
+No same-LAN test is available from the developer's environment. This plan deliberately does not make it a blocker. Windows local-process testing validates basic transport mechanics, including independent process boundaries, but it does not substitute for a same-LAN or cross-network test on separate devices.
 
 A direct cross-network test may fail because the beta intentionally has no STUN/TURN service. Record the result and distinguish network reachability limitations from library/build defects.
