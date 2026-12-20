@@ -169,7 +169,7 @@ Any later provider must remain a connection-bootstrap component only. It must no
 
 Keep invitation payloads independent of libdatachannel-specific types. A WebRTC bootstrap adapter may translate generic session data to SDP/ICE.
 
-## 11. Open questions before implementation
+## 11. Open questions for a future optional service-enabled release
 
 1. Does Metered's raw WebSocket JSON protocol support the exact publish/subscribe/direct-message flow needed by libdatachannel native clients without its browser/Flutter/Python SDK?
 2. Can a host behind common home/mobile NATs be reached with STUN-only ICE in target environments? Which cases require TURN?
