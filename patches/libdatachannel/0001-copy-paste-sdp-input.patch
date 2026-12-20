@@ -15,10 +15,10 @@ index 7b8d32d..0000000 100644
 +					endOfSdp = true;
 +					break;
 +				}
-+				if (line.find_first_not_of(" \t\r") == std::string::npos)
++				if (line.find_first_not_of(" \\t\\r") == std::string::npos)
 +					continue;
  				sdp += line;
- 				sdp += "\r\n";
+ 				sdp += "\\r\\n";
  			}
 +			if (!endOfSdp || sdp.empty()) {
 +				std::cerr << "SDP input was not terminated with END_SDP or was empty."
@@ -33,7 +33,7 @@ diff --git a/examples/copy-paste/answerer.cpp b/examples/copy-paste/answerer.cpp
 index ed20017..0000000 100644
 --- a/examples/copy-paste/answerer.cpp
 +++ b/examples/copy-paste/answerer.cpp
-@@ -88,11 +88,24 @@
+@@ -88,12 +88,25 @@
  		case 1: {
  			// Parse Description
 -			std::cout << "[Description]: ";
@@ -46,10 +46,10 @@ index ed20017..0000000 100644
 +					endOfSdp = true;
 +					break;
 +				}
-+				if (line.find_first_not_of(" \t\r") == std::string::npos)
++				if (line.find_first_not_of(" \\t\\r") == std::string::npos)
 +					continue;
  				sdp += line;
- 				sdp += "\r\n";
+ 				sdp += "\\r\\n";
  			}
 +			if (!endOfSdp || sdp.empty()) {
 +				std::cerr << "SDP input was not terminated with END_SDP or was empty."
@@ -57,6 +57,7 @@ index ed20017..0000000 100644
 +				exit = true;
 +				break;
 +			}
+ 			std::cout << sdp;
  			pc->setRemoteDescription(sdp);
  			break;
  		}
