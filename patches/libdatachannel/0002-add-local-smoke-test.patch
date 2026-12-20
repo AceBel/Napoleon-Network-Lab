@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000..1111111
 --- /dev/null
 +++ b/examples/copy-paste/local_smoke_test.cpp
-@@ -0,0 +1,173 @@
+@@ -0,0 +1,174 @@
 +/*
 + * Local libdatachannel smoke test.
 + *
@@ -179,10 +179,10 @@ index 0000000..1111111
 +	return result.rfind("PASS:", 0) == 0 ? 0 : 1;
 +}
 diff --git a/examples/copy-paste/CMakeLists.txt b/examples/copy-paste/CMakeLists.txt
-index 0000000..2222222 100644
+index 9297422..2222222 100644
 --- a/examples/copy-paste/CMakeLists.txt
 +++ b/examples/copy-paste/CMakeLists.txt
-@@ -65,1 +65,11 @@
+@@ -65,1 +65,13 @@
  endif()
 +
 +add_executable(datachannel-local-smoke-test local_smoke_test.cpp)
