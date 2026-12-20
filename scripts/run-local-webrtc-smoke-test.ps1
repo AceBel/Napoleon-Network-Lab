@@ -1,12 +1,12 @@
 param(
-    [string]$ThirdPartyDirectory = (Join-Path $PSScriptRoot "..\..\third_party"),
+    [string]$ThirdPartyDirectory = "",
     [string]$BuildDirectory = ""
 )
 
 $ErrorActionPreference = "Stop"
 
-$RepositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\.."))
-$ThirdPartyDirectory = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot $ThirdPartyDirectory))
+$RepositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
+$ThirdPartyDirectory = if ([string]::IsNullOrWhiteSpace($ThirdPartyDirectory)) { Join-Path $RepositoryRoot "third_party" } else { [System.IO.Path]::GetFullPath($ThirdPartyDirectory) }
 $SourceDirectory = Join-Path $ThirdPartyDirectory "libdatachannel"
 $PinnedCommit = "af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc"
 
