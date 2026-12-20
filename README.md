@@ -6,7 +6,7 @@ A standalone research and validation repository for evaluating networking option
 
 Validate a host-authoritative multiplayer architecture: one player hosts the session and up to four other players connect as clients. The target is cross-platform play between Windows and Android without mandatory paid infrastructure.
 
-Free external services may be considered, but connectivity must not be assumed to work through STUN alone in every network environment.
+The beta must not depend on external signaling, STUN, or TURN services. Users exchange connection setup data directly (QR, text, or file). Cross-network reachability is not guaranteed without a usable direct network path.
 
 ## Agreed network architecture
 
@@ -36,7 +36,7 @@ Free external services may be considered, but connectivity must not be assumed t
 
 ### Networking layer
 - Establish and close host-client connections.
-- Exchange WebRTC signaling information through a separately provided signaling mechanism.
+- Import and export WebRTC offer/answer payloads through direct QR, text, or file exchange; no hosted signaling service is required for the beta.
 - Send and receive application messages.
 - Expose connection status and transport errors to the application.
 - Keep transport details independent of the game Core.
@@ -57,6 +57,10 @@ Free external services may be considered, but connectivity must not be assumed t
 6. Test internet connectivity across different networks, including ICE candidate exchange and cases where a TURN relay is needed.
 7. Review authentication, private-state delivery, malformed messages, duplicate actions, and event ordering.
 8. Record build steps, test environments, results, limitations, and licensing before production integration.
+
+## Proof-of-concept execution plan
+
+The developer cannot arrange a same-LAN multiplayer test and the available Android device has limited performance with approximately 8 GB free storage. The validation sequence therefore starts with two Windows processes on one PC, then moves to a minimal Android test app using only the device's verified ABI. Same-LAN testing is not a prerequisite. See [docs/POC_VALIDATION_PLAN.md](docs/POC_VALIDATION_PLAN.md).
 
 ## Production integration direction
 
