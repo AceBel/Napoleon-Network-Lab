@@ -86,7 +86,7 @@ new file mode 100644
 index 00000000..bcf43180
 --- /dev/null
 +++ b/examples/copy-paste/lan_host_smoke_test.cpp
-@@ -0,0 +1,313 @@
+@@ -0,0 +1,314 @@
 +#include "rtc/rtc.hpp"
 +
 +#include <winsock2.h>
