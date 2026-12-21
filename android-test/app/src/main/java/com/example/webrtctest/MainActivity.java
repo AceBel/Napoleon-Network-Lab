@@ -79,6 +79,9 @@ public class MainActivity extends Activity {
                 final String testResult = runLanNativeTest(host);
 
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
                     result.setText(testResult);
                     setTestButtonsEnabled(lanButton, localButton, true);
                 });
@@ -93,6 +96,9 @@ public class MainActivity extends Activity {
                 final String testResult = runNativeTest();
 
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
                     result.setText(testResult);
                     setTestButtonsEnabled(lanButton, localButton, true);
                 });
