@@ -23,6 +23,7 @@ public:
         : remote_(std::move(remote)) {}
 
     void add(rtc::Candidate candidate) {
+        std::lock_guard<std::mutex> operationLock(operationMutex_);
         std::shared_ptr<rtc::PeerConnection> remote;
 
         {
@@ -40,6 +41,7 @@ public:
     }
 
     void setDescription(rtc::Description description) {
+        std::lock_guard<std::mutex> operationLock(operationMutex_);
         remote_->setRemoteDescription(std::move(description));
 
         std::vector<rtc::Candidate> pending;
@@ -57,6 +59,7 @@ public:
 
 private:
     std::shared_ptr<rtc::PeerConnection> remote_;
+    std::mutex operationMutex_;
     std::mutex mutex_;
     bool descriptionSet_ = false;
     std::vector<rtc::Candidate> pending_;
