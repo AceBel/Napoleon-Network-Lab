@@ -394,10 +394,8 @@ std::string runLanSmokeTest(const std::string& host) {
                 }
                 pendingCandidates.clear();
 
-                LAN_LOGI("Creating local Answer");
-                pc->setLocalDescription(
-                    rtc::Description::Type::Answer);
-                LAN_LOGI("setLocalDescription(Answer) returned");
+                // Applying the remote Offer automatically creates the local Answer.
+                // onLocalDescription above sends that Answer over the signaling socket.
 
             } else if (type == 'C') {
                 LAN_LOGI("ICE frame received: bytes=%zu", payload.size());
