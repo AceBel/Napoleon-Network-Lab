@@ -113,13 +113,24 @@ Get-Content -LiteralPath $ClientOutput, $ClientError -ErrorAction SilentlyContin
 Write-Host ("[PROCESS] Host HasExited={0}" -f $HostProcess.HasExited)
 Write-Host ("[PROCESS] Client HasExited={0}" -f $ClientProcess.HasExited)
 
+$HostExitCode = $null
+$ClientExitCode = $null
+if ($HostProcess.HasExited) {
+    $HostExitCode = $HostProcess.ExitCode
+}
+if ($ClientProcess.HasExited) {
+    $ClientExitCode = $ClientProcess.ExitCode
+}
+
 $HostPassed = Select-String -LiteralPath $HostOutput -SimpleMatch "PASS: separate-process DataChannel exchange completed (host)." -Quiet
 $ClientPassed = Select-String -LiteralPath $ClientOutput -SimpleMatch "PASS: separate-process DataChannel exchange completed (client)." -Quiet
 
 Write-Host ("[RESULT] Host PASS marker: {0}" -f $HostPassed)
 Write-Host ("[RESULT] Client PASS marker: {0}" -f $ClientPassed)
+Write-Host ("[RESULT] Host exit code: {0}" -f $HostExitCode)
+Write-Host ("[RESULT] Client exit code: {0}" -f $ClientExitCode)
 
-if ($TimedOut -or -not $ClientProcess.HasExited -or -not $HostProcess.HasExited -or -not $HostPassed -or -not $ClientPassed) {
+if ($TimedOut -or -not $ClientProcess.HasExited -or -not $HostProcess.HasExited -or $HostExitCode -ne 0 -or $ClientExitCode -ne 0 -or -not $HostPassed -or -not $ClientPassed) {
     Write-Host "SEPARATE-PROCESS WEBRTC SMOKE TEST: FAIL"
     Write-Host "Logs retained at: $ProcessRunDirectory"
     throw "Separate-process WebRTC smoke test failed."
