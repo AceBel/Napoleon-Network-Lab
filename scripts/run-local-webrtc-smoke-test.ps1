@@ -80,15 +80,20 @@ Start-Sleep -Milliseconds 300
 $HostProcess = Start-Process -FilePath $ProcessExecutable.FullName -ArgumentList @("host", $ProcessRunDirectory) -PassThru -NoNewWindow -RedirectStandardOutput $HostOutput -RedirectStandardError $HostError
 
 
+$TimeoutMilliseconds = 40000
+$Stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 $TimedOut = $false
 
 try {
-    Wait-Process -Id @($ClientProcess.Id, $HostProcess.Id) -Timeout 40 -ErrorAction SilentlyContinue
+    $ClientExited = $ClientProcess.WaitForExit($TimeoutMilliseconds)
 
-    $ClientProcess.Refresh()
-    $HostProcess.Refresh()
+    $RemainingMilliseconds = [Math]::Max(
+        0,
+        $TimeoutMilliseconds - [int]$Stopwatch.ElapsedMilliseconds
+    )
+    $HostExited = $HostProcess.WaitForExit($RemainingMilliseconds)
 
-    if (-not $ClientProcess.HasExited -or -not $HostProcess.HasExited) {
+    if (-not $ClientExited -or -not $HostExited) {
         $TimedOut = $true
         Write-Host "[TIMEOUT] One or more smoke-test processes exceeded 40 seconds."
     }
@@ -97,7 +102,8 @@ finally {
     foreach ($Process in @($ClientProcess, $HostProcess)) {
         $Process.Refresh()
         if (-not $Process.HasExited) {
-            Stop-Process -Id $Process.Id -Force
+            Stop-Process -Id $Process.Id -Force -ErrorAction SilentlyContinue
+            $Process.WaitForExit()
         }
     }
 }
