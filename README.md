@@ -60,7 +60,7 @@ The beta must not depend on external signaling, STUN, or TURN services. Users ex
 
 ## Proof-of-concept execution plan
 
-The developer cannot arrange a same-LAN multiplayer test and the available Android device has limited performance with approximately 8 GB free storage. The validation sequence therefore starts with two Windows processes on one PC, then moves to a minimal Android test app using only the device's verified ABI. Same-LAN testing is not a prerequisite. See [docs/POC_VALIDATION_PLAN.md](docs/POC_VALIDATION_PLAN.md). The first Windows smoke-test build is automated by [scripts/build-windows-poc.ps1](scripts/build-windows-poc.ps1); it pins and verifies libdatachannel v0.25.0 before building the upstream copy/paste peers.
+The validation sequence started with two Windows processes on one PC and then moved to a minimal Android test app using only the device's verified ABI. On 2026-12-21, a Windows host and the Pixel 6a Android client completed a same-LAN TCP-signaling and WebRTC DataChannel ping/pong test. This validates that one host direction on the tested LAN only; reverse host direction and cross-network reachability remain untested. Same-LAN testing is not a prerequisite for future validation. See [docs/POC_VALIDATION_PLAN.md](docs/POC_VALIDATION_PLAN.md). The pinned Windows build is prepared by [scripts/build-windows-poc.ps1](scripts/build-windows-poc.ps1). Before choosing the Android NDK ABI, inspect the connected device with the read-only [scripts/inspect-android-device.ps1](scripts/inspect-android-device.ps1) script. The one-command local transport check is [scripts/run-local-webrtc-smoke-test.ps1](scripts/run-local-webrtc-smoke-test.ps1); it verifies DataChannel ping/pong first between two in-process PeerConnections and then between two independently launched Windows processes. The second test exchanges SDP and ICE candidates through a temporary local file mailbox; this is test-only signaling plumbing, not a production signaling dependency.
 
 ## Production integration direction
 
@@ -75,4 +75,4 @@ Keep this experiment isolated until the approach is demonstrated to work on both
 
 ## Status
 
-Architecture direction agreed. libdatachannel is the preferred proof-of-concept candidate, but no library has been approved for production and no end-to-end multiplayer prototype has been validated.
+Architecture direction agreed. The pinned libdatachannel proof of concept has passed a Windows-host/Android-client same-LAN DataChannel ping/pong test (2026-12-21). This validates transport interoperability in that direction and environment only. No library has been approved for production, and no Napoleon game messages or end-to-end multiplayer session have been validated.

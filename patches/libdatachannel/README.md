@@ -39,3 +39,29 @@ END_SDP
 ```
 
 The separate remote-candidate menu remains unchanged.
+
+## Automated local smoke test
+
+For a repeatable Windows check, the repository also carries
+`0002-add-local-smoke-test.patch`. It adds a small test executable to the pinned
+libdatachannel copy-paste example directory. The executable creates two
+`PeerConnection` instances in one process, automatically relays their SDP and
+ICE candidates, then verifies a DataChannel ping/pong exchange. No clipboard,
+manual candidate entry, STUN server, or second console window is required.
+
+From the parent repository root, run:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-local-webrtc-smoke-test.ps1
+```
+
+The runner verifies the pinned upstream commit before applying patches. It
+applies the SDP input patch and smoke-test patch only when their changes are
+not already present, configures the DataChannel-only build, builds the
+`datachannel-local-smoke-test` target, and runs it. It does not reset or
+overwrite local source files. A successful run exits with code 0 and prints
+`LOCAL WEBRTC SMOKE TEST: PASS`; a timeout or connection error exits nonzero.
+
+This test validates local PeerConnection/ICE/DataChannel mechanics in one
+Windows process. It does not establish cross-network reachability, Android
+interoperability, or multi-client behavior.

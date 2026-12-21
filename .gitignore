@@ -22,6 +22,7 @@
 *.dylib
 *.dll
 *.so.*
+*.lib
 
 # Fortran module files
 *.mod
@@ -31,7 +32,6 @@
 *.lai
 *.la
 *.a
-*.lib
 
 # Executables
 *.exe
@@ -66,3 +66,12 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Android native build outputs
+/artifacts/android/
+/third_party/build/
+
+# libdatachannel is a separately cloned, pinned dependency repository.
+# Keep its source checkout and local smoke-test work out of the parent repository.
+/third_party/libdatachannel/
+/third_party/openssl/*.tar.gz

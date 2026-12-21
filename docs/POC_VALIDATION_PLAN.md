@@ -1,11 +1,11 @@
 # Proof-of-Concept Validation Plan
 
-Date: 2026-12-20
-Status: proposed execution plan; no build or runtime test has been performed.
+Date: 2026-12-21
+Status: Stage A Windows local-process transport test PASS (user-run 2026-12-20); Stage B Windows-host/Android-client same-LAN transport test PASS (user-run 2026-12-21); Stage C reverse host direction NOT TESTED; cross-network reachability NOT TESTED.
 
 ## 1. Constraints and goals
 
-The developer can use a Windows PC and an Android device, but cannot arrange a same-LAN multiplayer test. The Android device has approximately 8 GB of free storage and is not high-performance.
+The available test environment includes a Windows 11 PC and a Google Pixel 6a running Android 17 (API 37), primary ABI arm64-v8a, with supported ABIs arm64-v8a/armeabi-v7a/armeabi and 7.42 GB free on the reported /data filesystem. A same-LAN test is now available and has passed; a separate-network test has not been performed.
 
 The proof of concept must therefore:
 - avoid making a same-LAN test a prerequisite or acceptance gate;
@@ -18,6 +18,8 @@ The beta product requirement remains no mandatory external signaling, STUN, or T
 ## 2. Test stages
 
 ### Stage A — Windows-only local transport test
+
+**Result: PASS (user-run on Windows, 2026-12-20).** The in-process and independently launched host/client tests completed automatic SDP/ICE exchange and bidirectional DataChannel ping/pong. The independent-process run used a temporary local file mailbox for signaling. This does not establish connectivity between separate devices or networks.
 
 First reuse the upstream v0.25.0 copy/paste example rather than writing a new transport sample. Source files: `examples/copy-paste/offerer.cpp`, `examples/copy-paste/answerer.cpp`, and `examples/copy-paste/README.md`. These examples already implement two independent console peers and manual out-of-band exchange without a signaling server. Preserve their MPL-2.0 notices if copied or modified.
 
@@ -47,20 +49,17 @@ Record:
 
 ### Stage B — Windows host with Android client
 
-Use the Windows PC as host and Android as client. Prefer a different-network arrangement if available (for example, PC broadband and Android mobile data), because this tests a more realistic path without requiring a shared LAN.
+**Result: PASS (user-run on 2026-12-21).** Windows 11 PC acted as host and a Google Pixel 6a running Android 17/API 37 (arm64-v8a) acted as client on the same LAN. No external signaling service, STUN, or TURN service was enabled.
 
-Build only the Android ABI actually supported by the device. Do not bundle emulator ABIs, debug symbols, media components, or unused architectures in the test APK. Use a minimal test screen and short text messages only.
+The Android app connected to the Windows host over TCP signaling on port 39000. The peers exchanged the SDP Offer/Answer and ICE candidates, established the WebRTC PeerConnection and DataChannel, then completed the bidirectional ping/pong exchange. Evidence:
+- Windows: `[SIGNAL] Answer applied.`, `[WebRTC] connected`, `[DATA] DataChannel open. Sending ping.`, `[DATA] Received: pong-from-client`, and `PASS: Windows-Android LAN DataChannel exchange completed.`
+- Android: `DataChannel opened`, `DataChannel message received: bytes=14 text=ping-from-host`, `pong-from-client sent successfully`, and `LAN smoke test finishing: success=true result=PASS: Windows-Android LAN DataChannel exchange completed.`
 
-Before building, record the device's Android version, supported ABI, and available storage. Do not assume arm64-v8a until verified.
+This is a same-LAN transport test only. It does not validate a different-network path, the reverse host direction, game-protocol messages, multiple clients, or production reliability. The standalone pinned Android OpenSSL/libdatachannel cross-build recipe remains a separate NOT TESTED item; the Android test APK build and device installation did succeed.
 
-Test:
-- import offer by paste or file; QR is optional;
-- generate and export answer by paste or file;
-- apply answer on host;
-- DataChannel open and bidirectional text exchange;
-- app background/foreground and disconnect behavior.
+The device inspection completed on 2026-12-20: Google Pixel 6a, Android 17/API 37, primary ABI arm64-v8a, supported ABIs arm64-v8a/armeabi-v7a/armeabi, and 7.42 GB free. Keep the test APK limited to arm64-v8a; do not include emulator or 32-bit ABIs.
 
-If direct connection fails, capture the ICE gathering result and candidate types. A failure across different networks without STUN/TURN is an expected possible outcome, not automatically a libdatachannel defect.
+If a future direct connection across different networks fails, capture ICE gathering results and candidate types. Without STUN/TURN, such a failure is an expected possible outcome, not automatically a libdatachannel defect.
 
 ### Stage C — Android host with Windows client
 
@@ -108,16 +107,13 @@ Use three result states: PASS, FAIL, and NOT TESTED. Do not treat NOT TESTED as 
 
 ## 5. Immediate next actions
 
-1. Use libdatachannel v0.25.0, upstream commit `af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc`, as the PoC pin; retain its MPL-2.0 notices and review bundled dependency licenses.
-2. Configure a DataChannel-only Release build (`NO_MEDIA=ON`, `NO_WEBSOCKET=ON`, `NO_TESTS=ON`). For Stage A, keep `NO_EXAMPLES=OFF` so the upstream copy/paste targets are available; build only those two targets. For Android, set `NO_EXAMPLES=ON`.
-3. Build the smallest Windows x64 echo pair and run the local-process test.
-4. Confirm the Android device's OS version and ABI before selecting the NDK configuration.
-5. Build one Android ABI only and run the Windows-host/Android-client test.
-6. Run the reverse host direction.
-7. Expand to multiple clients only after the one-client path is stable.
+1. **Next: Stage C — Android host with Windows client.** Reverse the roles and validate Offer/Answer, ICE, DataChannel establishment, and bidirectional ping/pong. Keep the same no-external-service constraint.
+2. Run the standalone pinned Android OpenSSL/libdatachannel cross-build recipe in [ANDROID_NATIVE_BUILD.md](ANDROID_NATIVE_BUILD.md) and record its result. This recipe has not yet been executed; do not confuse it with the Android test APK build/install, which succeeded for the LAN test.
+3. After both host directions pass, define and validate the versioned application-message envelope independently of the transport. Keep game rules and progression in the game Core; the network layer must not implement Napoleon rules.
+4. Expand to multiple clients only after the one-client path is stable, then test one host plus four clients and verify no client-to-client messaging.
 
 ## 6. Current limitations
 
-No same-LAN test is available from the developer's environment. This plan deliberately does not make it a blocker. Windows local-process testing validates basic transport mechanics, but it does not substitute for a same-LAN or cross-network test on separate devices.
+The Windows-host/Android-client same-LAN transport path has passed once. The reverse host direction, separate-network connectivity, multi-client topology, standalone Android cross-build recipe, game-protocol messages, authentication, private-state routing, and end-to-end Napoleon gameplay remain NOT TESTED.
 
 A direct cross-network test may fail because the beta intentionally has no STUN/TURN service. Record the result and distinguish network reachability limitations from library/build defects.

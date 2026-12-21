@@ -1,0 +1,32 @@
+diff --git a/examples/copy-paste/CMakeLists.txt b/examples/copy-paste/CMakeLists.txt
+--- a/examples/copy-paste/CMakeLists.txt
++++ b/examples/copy-paste/CMakeLists.txt
+@@ -1,11 +1,27 @@
+ add_executable(datachannel-process-smoke-test process_smoke_test.cpp)
+ set_target_properties(datachannel-process-smoke-test PROPERTIES CXX_STANDARD 17)
+ target_link_libraries(datachannel-process-smoke-test LibDataChannel::LibDataChannel Threads::Threads)
+ 
+ if(MSVC)
+     add_custom_command(TARGET datachannel-process-smoke-test POST_BUILD
+         COMMAND ${CMAKE_COMMAND} -E copy_if_different
+         "$<TARGET_FILE_DIR:datachannel>/datachannel.dll"
+         $<TARGET_FILE_DIR:datachannel-process-smoke-test>
+     )
+ endif()
++
++add_executable(datachannel-lan-host-smoke-test lan_host_smoke_test.cpp)
++set_target_properties(datachannel-lan-host-smoke-test PROPERTIES CXX_STANDARD 17)
++target_link_libraries(datachannel-lan-host-smoke-test
++    PRIVATE
++    LibDataChannel::LibDataChannel
++    Threads::Threads
++    ws2_32
++)
++
++if(MSVC)
++    add_custom_command(TARGET datachannel-lan-host-smoke-test POST_BUILD
++        COMMAND ${CMAKE_COMMAND} -E copy_if_different
++        "$<TARGET_FILE_DIR:datachannel>/datachannel.dll"
++        $<TARGET_FILE_DIR:datachannel-lan-host-smoke-test>
++    )
++endif()
