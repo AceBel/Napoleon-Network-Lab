@@ -79,8 +79,19 @@ $ClientProcess = Start-Process -FilePath $ProcessExecutable.FullName -ArgumentLi
 Start-Sleep -Milliseconds 300
 $HostProcess = Start-Process -FilePath $ProcessExecutable.FullName -ArgumentList @("host", $ProcessRunDirectory) -PassThru -NoNewWindow -RedirectStandardOutput $HostOutput -RedirectStandardError $HostError
 
+
+$TimedOut = $false
+
 try {
     Wait-Process -Id @($ClientProcess.Id, $HostProcess.Id) -Timeout 40 -ErrorAction SilentlyContinue
+
+    $ClientProcess.Refresh()
+    $HostProcess.Refresh()
+
+    if (-not $ClientProcess.HasExited -or -not $HostProcess.HasExited) {
+        $TimedOut = $true
+        Write-Host "[TIMEOUT] One or more smoke-test processes exceeded 40 seconds."
+    }
 }
 finally {
     foreach ($Process in @($ClientProcess, $HostProcess)) {
@@ -108,7 +119,7 @@ $ClientPassed = Select-String -LiteralPath $ClientOutput -SimpleMatch "PASS: sep
 Write-Host ("[RESULT] Host PASS marker: {0}" -f $HostPassed)
 Write-Host ("[RESULT] Client PASS marker: {0}" -f $ClientPassed)
 
-if (-not $ClientProcess.HasExited -or -not $HostProcess.HasExited -or -not $HostPassed -or -not $ClientPassed) {
+if ($TimedOut -or -not $ClientProcess.HasExited -or -not $HostProcess.HasExited -or -not $HostPassed -or -not $ClientPassed) {
     Write-Host "SEPARATE-PROCESS WEBRTC SMOKE TEST: FAIL"
     Write-Host "Logs retained at: $ProcessRunDirectory"
     throw "Separate-process WebRTC smoke test failed."
