@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $PinnedCommit = "af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc"
-$ExpectedPatchHash = "60B4E5A50B04361655B0BD98A3D98B2B54731A5A8780AA17E3F318D5FDFB9319"
+$ExpectedPatchHash = "9A2D3CA4E250C950690E4E39CADE14CF0CE3FCABB22578A8A7A34C1E9EE46798"
 $SubmodulePath = "third_party/libdatachannel"
 $PatchPath = "patches/libdatachannel/0004-unified-libdatachannel.patch"
 $SubmoduleUrl = "https://github.com/paullouisageneau/libdatachannel.git"
@@ -15,7 +15,7 @@ $ExpectedFileHashes = [ordered]@{
     ".gitignore" = "A70E13249689038E2CFED1E2E1FB8BF3695117F5D7833AF9985E2AC7966E2A06"
     "examples/copy-paste/CMakeLists.txt" = "03443EB2FB73593C9F1206A16ADF3A803E78F916C4A7B3331AC84B674819C9DD"
     "examples/copy-paste/answerer.cpp" = "6183B673AFF8FC436E14B0F8EFB52B84EC951A27AAC3C724EB79691EA3043139"
-    "examples/copy-paste/lan_host_smoke_test.cpp" = "A4694F2888071157DB1109BD6285746E1310DA8427943230AE80744FDC7C079C"
+    "examples/copy-paste/lan_host_smoke_test.cpp" = "AA0B82DDA6E5E12EA8D5025BF7513749D08275540FFB8F28E4A37D813CB27DCF"
     "examples/copy-paste/local_smoke_test.cpp" = "A92A0ED226F5EA9FC59DDCD98A5C2811D0F69CE8AB130F49EA2E30EC7494ADCC"
     "examples/copy-paste/offerer.cpp" = "7316D3D97CFEC7DFA5F6D6F347348A1EC2D89CDDC5C46CD462BBFDCFD9BEF2C8"
     "examples/copy-paste/process_smoke_test.cpp" = "F2D586259533331104BACBE12CEA0A72D594214A912480C97DA843A33F663FAC"
