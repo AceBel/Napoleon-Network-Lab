@@ -9,7 +9,6 @@ $ErrorActionPreference = "Stop"
 $RepositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 $ThirdPartyRoot = Join-Path $RepositoryRoot "third_party"
 $SourceDirectory = Join-Path $ThirdPartyRoot "libdatachannel"
-$PinnedCommit = "af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc"
 $SdkRoot = Join-Path $env:LOCALAPPDATA "Android\Sdk"
 $NdkRoot = Join-Path $SdkRoot "ndk\$AndroidNdkVersion"
 $CMakeRoot = Join-Path $SdkRoot "cmake\$AndroidCMakeVersion"
@@ -20,22 +19,19 @@ $OpenSslWork = Join-Path $ThirdPartyRoot "build\openssl-3.5.10"
 $OpenSslPrefix = Join-Path $AndroidRoot "openssl"
 $LibDataChannelPrefix = Join-Path $AndroidRoot "libdatachannel"
 $BuildDirectory = Join-Path $ThirdPartyRoot "build\libdatachannel-android-arm64"
+& (Join-Path $PSScriptRoot "Initialize-LibDataChannel.ps1") `
+    -RepositoryRoot $RepositoryRoot
 
-if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw "Required command not found: git" }
 $RequiredPaths = @(
     (Join-Path $NdkRoot "build\cmake\android.toolchain.cmake"),
     $CMake, $Ninja,
     (Join-Path $Msys2Root "usr\bin\bash.exe"),
-    (Join-Path $Msys2Root "usr\bin\cygpath.exe"),
-    (Join-Path $SourceDirectory ".git")
+    (Join-Path $Msys2Root "usr\bin\cygpath.exe")
 )
 foreach ($Path in $RequiredPaths) {
     if (-not (Test-Path $Path)) { throw "Required path not found: $Path" }
 }
-$ActualCommit = (git -C $SourceDirectory rev-parse HEAD).Trim()
-if ($LASTEXITCODE -ne 0 -or $ActualCommit -ne $PinnedCommit) {
-    throw "Unexpected libdatachannel revision. Expected $PinnedCommit; found $ActualCommit. No source files were changed."
-}
+
 $NdkProperties = Get-Content (Join-Path $NdkRoot "source.properties") -Raw
 if ($NdkProperties -notmatch [regex]::Escape("Pkg.Revision = $AndroidNdkVersion")) {
     throw "The NDK revision does not match the requested version $AndroidNdkVersion."
@@ -44,14 +40,11 @@ if ($NdkProperties -notmatch [regex]::Escape("Pkg.Revision = $AndroidNdkVersion"
 Write-Host "=== Android arm64 build preflight ==="
 Write-Host "NDK: $AndroidNdkVersion"
 Write-Host "CMake: $AndroidCMakeVersion"
-Write-Host "libdatachannel: $PinnedCommit"
 Write-Host "ABI: arm64-v8a"
 Write-Host "Android native API floor: $AndroidApiLevel"
 Write-Host "MSYS2: $Msys2Root"
 
-# Initialize only the pinned upstream submodules. This does not reset or clean the checkout.
-git -C $SourceDirectory submodule update --init --recursive --depth 1
-if ($LASTEXITCODE -ne 0) { throw "Failed to initialize the pinned libdatachannel submodules." }
+
 
 New-Item -ItemType Directory -Force -Path $AndroidRoot, (Split-Path $OpenSslWork -Parent), $BuildDirectory, $LibDataChannelPrefix | Out-Null
 $env:ANDROID_NDK_ROOT = $NdkRoot
