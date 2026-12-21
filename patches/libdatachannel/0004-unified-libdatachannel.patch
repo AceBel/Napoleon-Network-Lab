@@ -286,7 +286,7 @@ index 00000000..bcf43180
 +               sizeof(receiveTimeoutMs));
 +
 +    auto pc = std::make_shared<rtc::PeerConnection>();
-+    auto dc = pc->createDataChannel("lan-smoke-test");
++    std::shared_ptr<rtc::DataChannel> dc;
 +
 +    std::atomic<bool> answerReceived{false};
 +    std::atomic<bool> pongReceived{false};
@@ -318,6 +318,9 @@ index 00000000..bcf43180
 +        }
 +    });
 +
++    // Register signaling callbacks before createDataChannel triggers auto-negotiation.
++    dc = pc->createDataChannel("lan-smoke-test");
++
 +    dc->onOpen([&]() {
 +        std::cout << "[DATA] DataChannel open. Sending ping.\n";
 +        if (!dc->send("ping-from-host")) {
@@ -334,8 +337,6 @@ index 00000000..bcf43180
 +            }
 +        }
 +    });
-+
-+    pc->setLocalDescription(rtc::Description::Type::Offer);
 +
 +    const auto deadline = std::chrono::steady_clock::now() + kTimeout;
 +
