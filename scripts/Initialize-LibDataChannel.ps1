@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $PinnedCommit = "af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc"
-$ExpectedPatchHash = "9A2D3CA4E250C950690E4E39CADE14CF0CE3FCABB22578A8A7A34C1E9EE46798"
+$ExpectedPatchHash = "64D2E54B2F8F47E02BFA1A24EC8FF60E73CEF1B34C07763BE2F89C32081C9982"
 $SubmodulePath = "third_party/libdatachannel"
 $PatchPath = "patches/libdatachannel/0004-unified-libdatachannel.patch"
 $SubmoduleUrl = "https://github.com/paullouisageneau/libdatachannel.git"
