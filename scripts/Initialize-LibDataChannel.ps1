@@ -6,18 +6,19 @@ param(
 $ErrorActionPreference = "Stop"
 
 $PinnedCommit = "af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc"
-$ExpectedPatchHash = "E03DD07CF8702AAEF048F273AD532D374FBB7051F8882EF9ACEDB8FF431EF868"
+$ExpectedPatchHash = "60B4E5A50B04361655B0BD98A3D98B2B54731A5A8780AA17E3F318D5FDFB9319"
 $SubmodulePath = "third_party/libdatachannel"
 $PatchPath = "patches/libdatachannel/0004-unified-libdatachannel.patch"
 $SubmoduleUrl = "https://github.com/paullouisageneau/libdatachannel.git"
 
 $ExpectedFileHashes = [ordered]@{
-    "examples/copy-paste/CMakeLists.txt" = "AA162FB68CC2ECEF640135A40A871DCCFB1EFA2A6D29CA303D975DE3BFAE3F35"
+    ".gitignore" = "A70E13249689038E2CFED1E2E1FB8BF3695117F5D7833AF9985E2AC7966E2A06"
+    "examples/copy-paste/CMakeLists.txt" = "03443EB2FB73593C9F1206A16ADF3A803E78F916C4A7B3331AC84B674819C9DD"
     "examples/copy-paste/answerer.cpp" = "6183B673AFF8FC436E14B0F8EFB52B84EC951A27AAC3C724EB79691EA3043139"
-    "examples/copy-paste/lan_host_smoke_test.cpp" = "7B05C1F3E238938FEEF0F5AFC826805AAA716E43D13D71A8B5E7ED6C8D4496A7"
+    "examples/copy-paste/lan_host_smoke_test.cpp" = "A4694F2888071157DB1109BD6285746E1310DA8427943230AE80744FDC7C079C"
     "examples/copy-paste/local_smoke_test.cpp" = "A92A0ED226F5EA9FC59DDCD98A5C2811D0F69CE8AB130F49EA2E30EC7494ADCC"
     "examples/copy-paste/offerer.cpp" = "7316D3D97CFEC7DFA5F6D6F347348A1EC2D89CDDC5C46CD462BBFDCFD9BEF2C8"
-    "examples/copy-paste/process_smoke_test.cpp" = "F6554FC7117D64C4F5B671F8368255E844EB97C44F14E8999DBE0812B2AF4E31"
+    "examples/copy-paste/process_smoke_test.cpp" = "F2D586259533331104BACBE12CEA0A72D594214A912480C97DA843A33F663FAC"
 }
 
 function Invoke-Git {
@@ -70,6 +71,7 @@ function Assert-ExpectedPatchStatus {
     $Actual = @($Status | ForEach-Object { "$_".TrimEnd() } | Sort-Object)
 
     $Expected = @(
+        " M .gitignore"
         " M examples/copy-paste/CMakeLists.txt"
         " M examples/copy-paste/answerer.cpp"
         " M examples/copy-paste/offerer.cpp"
@@ -204,7 +206,7 @@ try {
     $ForwardOutput = & git -C $Submodule apply --check $Patch 2>&1
     $ForwardExitCode = $LASTEXITCODE
 
-    $ReverseOutput = & git -C $Submodule apply --reverse --check $Patch 2>&1
+    $ReverseOutput = & git -C $Submodule apply --reverse --check --ignore-space-change $Patch 2>&1
     $ReverseExitCode = $LASTEXITCODE
 }
 finally {
@@ -219,11 +221,11 @@ if ($ForwardCheck -eq $ReverseCheck) {
 }
 
 if ($ReverseCheck) {
-    # Reverse applicability alone is insufficient: verify all six exact files and the full worktree.
+    # Reverse applicability alone is insufficient: verify all seven exact files and the full worktree.
     Assert-ExpectedPatchFiles -Submodule $Submodule
     Assert-ExpectedPatchStatus -Submodule $Submodule
 
-    Write-Output "[SUCCESS] Unified patch is applied and all six file hashes match."
+    Write-Output "[SUCCESS] Unified patch is applied and all seven file hashes match."
 }
 else {
     # Do not apply the patch over unrelated local modifications.
@@ -253,7 +255,7 @@ else {
     Assert-ExpectedPatchFiles -Submodule $Submodule
     Assert-ExpectedPatchStatus -Submodule $Submodule
 
-    Write-Output "[SUCCESS] Unified patch applied and all six file hashes match."
+    Write-Output "[SUCCESS] Unified patch applied and all seven file hashes match."
 }
 
 Invoke-Git -Arguments @(

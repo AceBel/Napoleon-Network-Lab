@@ -3,6 +3,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "Invoke-NativeCommand.ps1")
 
 $RepositoryRoot = Split-Path -Parent $PSScriptRoot
 $SourceDirectory = Join-Path $RepositoryRoot "third_party\libdatachannel"
@@ -28,8 +29,9 @@ if (-not $CMakeCommand) {
 }
 
 Write-Host "[1/2] Building the Windows LAN host smoke-test target..."
-& $CMake --build $BuildDirectory --config Release --target datachannel-lan-host-smoke-test --parallel
-if ($LASTEXITCODE -ne 0) {
+$BuildArguments = @("--build", $BuildDirectory, "--config", "Release", "--target", "datachannel-lan-host-smoke-test", "--parallel")
+$BuildResult = Invoke-NativeCommand -FilePath $CMake -Arguments $BuildArguments
+if ($BuildResult.ExitCode -ne 0) {
     throw "Building datachannel-lan-host-smoke-test failed."
 }
 

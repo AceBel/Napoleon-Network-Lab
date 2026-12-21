@@ -6,6 +6,7 @@ param(
     [int]$BuildJobs = 2
 )
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "Invoke-NativeCommand.ps1")
 $RepositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 $ThirdPartyRoot = Join-Path $RepositoryRoot "third_party"
 $SourceDirectory = Join-Path $ThirdPartyRoot "libdatachannel"
@@ -55,15 +56,17 @@ $env:ANDROID_BUILD_JOBS = "$BuildJobs"
 
 $Bash = Join-Path $Msys2Root "usr\bin\bash.exe"
 $Cygpath = Join-Path $Msys2Root "usr\bin\cygpath.exe"
-$PosixScript = (& $Cygpath -u (Join-Path $PSScriptRoot "build-android-openssl.sh")).Trim()
-if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($PosixScript)) {
+$CygpathResult = Invoke-NativeCommand -FilePath $Cygpath -Arguments @("-u", (Join-Path $PSScriptRoot "build-android-openssl.sh")) -CaptureOutput
+$PosixScript = ($CygpathResult.Output -join [Environment]::NewLine).Trim()
+if ($CygpathResult.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($PosixScript)) {
     throw "Could not convert the OpenSSL build script path for MSYS2."
 }
 
 Write-Host ""
 Write-Host "=== Building OpenSSL 3.5.10 ==="
-& $Bash --login -c "bash '$PosixScript'"
-if ($LASTEXITCODE -ne 0) { throw "Android OpenSSL build failed. Review the MSYS2 output above." }
+$OpenSslArguments = @("--login", "-c", "bash '$PosixScript'")
+$OpenSslResult = Invoke-NativeCommand -FilePath $Bash -Arguments $OpenSslArguments
+if ($OpenSslResult.ExitCode -ne 0) { throw "Android OpenSSL build failed. Review the MSYS2 output above." }
 
 Write-Host ""
 Write-Host "=== Configuring libdatachannel for Android arm64-v8a ==="
@@ -105,18 +108,18 @@ $ConfigureArguments = @(
     "-DUSE_MBEDTLS=OFF",
     "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384"
 )
-& $CMake @ConfigureArguments
-if ($LASTEXITCODE -ne 0) { throw "Android libdatachannel CMake configuration failed." }
+$ConfigureResult = Invoke-NativeCommand -FilePath $CMake -Arguments $ConfigureArguments
+if ($ConfigureResult.ExitCode -ne 0) { throw "Android libdatachannel CMake configuration failed." }
 
 Write-Host ""
 Write-Host "=== Building libdatachannel ==="
-& $CMake --build $BuildDirectory --config Release --target datachannel --parallel $BuildJobs
-if ($LASTEXITCODE -ne 0) { throw "Android libdatachannel build failed." }
+$BuildResult = Invoke-NativeCommand -FilePath $CMake -Arguments @("--build", $BuildDirectory, "--config", "Release", "--target", "datachannel", "--parallel", "$BuildJobs")
+if ($BuildResult.ExitCode -ne 0) { throw "Android libdatachannel build failed." }
 
 Write-Host ""
 Write-Host "=== Installing libdatachannel ==="
-& $CMake --install $BuildDirectory --config Release
-if ($LASTEXITCODE -ne 0) { throw "Android libdatachannel install failed." }
+$InstallResult = Invoke-NativeCommand -FilePath $CMake -Arguments @("--install", $BuildDirectory, "--config", "Release")
+if ($InstallResult.ExitCode -ne 0) { throw "Android libdatachannel install failed." }
 
 $InstalledLibrary = Join-Path $LibDataChannelPrefix "lib\libdatachannel.so"
 if (-not (Test-Path $InstalledLibrary)) {

@@ -3,6 +3,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "Invoke-NativeCommand.ps1")
 
 $RepositoryRoot = Split-Path -Parent $PSScriptRoot
 $SourceDirectory = Join-Path $RepositoryRoot "third_party\libdatachannel"
@@ -28,14 +29,15 @@ if (-not $CMakeCommand) {
     -RepositoryRoot $RepositoryRoot
 Write-Host "[1/4] Configuring the pinned DataChannel-only build..."
 $ConfigureArgs = @("-S", $SourceDirectory, "-B", $BuildDirectory, "-DNO_MEDIA=ON", "-DNO_WEBSOCKET=ON", "-DNO_TESTS=ON", "-DNO_EXAMPLES=OFF", "-DCMAKE_BUILD_TYPE=Release")
-& $CMake @ConfigureArgs
-if ($LASTEXITCODE -ne 0) {
+$ConfigureResult = Invoke-NativeCommand -FilePath $CMake -Arguments $ConfigureArgs
+if ($ConfigureResult.ExitCode -ne 0) {
     throw "CMake configuration failed."
 }
 
 Write-Host "[2/4] Building the automated local smoke test..."
-& $CMake --build $BuildDirectory --config Release --target datachannel-local-smoke-test datachannel-process-smoke-test --parallel
-if ($LASTEXITCODE -ne 0) {
+$BuildArguments = @("--build", $BuildDirectory, "--config", "Release", "--target", "datachannel-local-smoke-test", "datachannel-process-smoke-test", "--parallel")
+$BuildResult = Invoke-NativeCommand -FilePath $CMake -Arguments $BuildArguments
+if ($BuildResult.ExitCode -ne 0) {
     throw "Building datachannel-local-smoke-test failed."
 }
 
@@ -45,16 +47,17 @@ if (-not $Executable) {
 }
 
 Write-Host "[3/4] Running the automatic offer/answer, ICE, and DataChannel test..."
-& $Executable.FullName
-$TestExitCode = $LASTEXITCODE
+$TestResult = Invoke-NativeCommand -FilePath $Executable.FullName
+$TestExitCode = $TestResult.ExitCode
 
 if ($TestExitCode -eq 0) {
     Write-Host "LOCAL WEBRTC SMOKE TEST: PASS"
 } else {
     Write-Host "LOCAL WEBRTC SMOKE TEST: FAIL (exit code $TestExitCode)"
 }
+
 if ($TestExitCode -ne 0) {
-    exit $TestExitCode
+    throw "LOCAL WEBRTC SMOKE TEST failed. ExitCode: $TestExitCode"
 }
 
 $ProcessExecutable = Get-ChildItem -Path $BuildDirectory -Filter "datachannel-process-smoke-test.exe" -File -Recurse | Select-Object -First 1
@@ -64,19 +67,22 @@ if (-not $ProcessExecutable) {
 
 $ProcessRunDirectory = Join-Path $BuildDirectory ("process-smoke-" + [System.IO.Path]::GetRandomFileName())
 New-Item -ItemType Directory -Path $ProcessRunDirectory | Out-Null
+
 $HostOutput = Join-Path $ProcessRunDirectory "host.stdout.log"
 $HostError = Join-Path $ProcessRunDirectory "host.stderr.log"
 $ClientOutput = Join-Path $ProcessRunDirectory "client.stdout.log"
 $ClientError = Join-Path $ProcessRunDirectory "client.stderr.log"
 
 Write-Host "[4/4] Starting independent host and client processes..."
+
 $ClientProcess = Start-Process -FilePath $ProcessExecutable.FullName -ArgumentList @("client", $ProcessRunDirectory) -PassThru -NoNewWindow -RedirectStandardOutput $ClientOutput -RedirectStandardError $ClientError
 Start-Sleep -Milliseconds 300
 $HostProcess = Start-Process -FilePath $ProcessExecutable.FullName -ArgumentList @("host", $ProcessRunDirectory) -PassThru -NoNewWindow -RedirectStandardOutput $HostOutput -RedirectStandardError $HostError
 
 try {
     Wait-Process -Id @($ClientProcess.Id, $HostProcess.Id) -Timeout 40 -ErrorAction SilentlyContinue
-} finally {
+}
+finally {
     foreach ($Process in @($ClientProcess, $HostProcess)) {
         $Process.Refresh()
         if (-not $Process.HasExited) {
@@ -87,24 +93,29 @@ try {
 
 $ClientProcess.Refresh()
 $HostProcess.Refresh()
+
 Write-Host "--- HOST ---"
 Get-Content -LiteralPath $HostOutput, $HostError -ErrorAction SilentlyContinue
 Write-Host "--- CLIENT ---"
 Get-Content -LiteralPath $ClientOutput, $ClientError -ErrorAction SilentlyContinue
 
-Write-Host ("[PROCESS] Host HasExited={0}; ExitCode={1}" -f $HostProcess.HasExited, $HostProcess.ExitCode)
-Write-Host ("[PROCESS] Client HasExited={0}; ExitCode={1}" -f $ClientProcess.HasExited, $ClientProcess.ExitCode)
+Write-Host ("[PROCESS] Host HasExited={0}" -f $HostProcess.HasExited)
+Write-Host ("[PROCESS] Client HasExited={0}" -f $ClientProcess.HasExited)
 
 $HostPassed = Select-String -LiteralPath $HostOutput -SimpleMatch "PASS: separate-process DataChannel exchange completed (host)." -Quiet
 $ClientPassed = Select-String -LiteralPath $ClientOutput -SimpleMatch "PASS: separate-process DataChannel exchange completed (client)." -Quiet
+
 Write-Host ("[RESULT] Host PASS marker: {0}" -f $HostPassed)
 Write-Host ("[RESULT] Client PASS marker: {0}" -f $ClientPassed)
 
 if (-not $ClientProcess.HasExited -or -not $HostProcess.HasExited -or -not $HostPassed -or -not $ClientPassed) {
     Write-Host "SEPARATE-PROCESS WEBRTC SMOKE TEST: FAIL"
     Write-Host "Logs retained at: $ProcessRunDirectory"
-    exit 1
+    throw "Separate-process WebRTC smoke test failed."
 }
 
 Write-Host "SEPARATE-PROCESS WEBRTC SMOKE TEST: PASS"
 Write-Host "Logs retained at: $ProcessRunDirectory"
+
+$ClientProcess.Dispose()
+$HostProcess.Dispose()

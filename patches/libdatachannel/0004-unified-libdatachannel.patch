@@ -1,8 +1,8 @@
 diff --git a/examples/copy-paste/CMakeLists.txt b/examples/copy-paste/CMakeLists.txt
-index 9297422..8725d49 100644
+index 92974225..83ec8bb3 100644
 --- a/examples/copy-paste/CMakeLists.txt
 +++ b/examples/copy-paste/CMakeLists.txt
-@@ -63,3 +63,44 @@ if(MSVC)
+@@ -63,3 +63,46 @@ if(MSVC)
  		$<TARGET_FILE_DIR:datachannel-copy-paste-answerer>
  	)
  endif()
@@ -31,21 +31,23 @@ index 9297422..8725d49 100644
 +    )
 +endif()
 +
-+add_executable(datachannel-lan-host-smoke-test lan_host_smoke_test.cpp)
-+set_target_properties(datachannel-lan-host-smoke-test PROPERTIES CXX_STANDARD 17)
-+target_link_libraries(datachannel-lan-host-smoke-test
-+    PRIVATE
-+    LibDataChannel::LibDataChannel
-+    Threads::Threads
-+    ws2_32
-+)
-+
-+if(MSVC)
-+    add_custom_command(TARGET datachannel-lan-host-smoke-test POST_BUILD
-+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-+        "$<TARGET_FILE_DIR:datachannel>/datachannel.dll"
-+        $<TARGET_FILE_DIR:datachannel-lan-host-smoke-test>
++if(WIN32)
++    add_executable(datachannel-lan-host-smoke-test lan_host_smoke_test.cpp)
++    set_target_properties(datachannel-lan-host-smoke-test PROPERTIES CXX_STANDARD 17)
++    target_link_libraries(datachannel-lan-host-smoke-test
++        PRIVATE
++        LibDataChannel::LibDataChannel
++        Threads::Threads
++        ws2_32
 +    )
++
++    if(MSVC)
++        add_custom_command(TARGET datachannel-lan-host-smoke-test POST_BUILD
++            COMMAND ${CMAKE_COMMAND} -E copy_if_different
++            "$<TARGET_FILE_DIR:datachannel>/datachannel.dll"
++            $<TARGET_FILE_DIR:datachannel-lan-host-smoke-test>
++        )
++    endif()
 +endif()
 diff --git a/examples/copy-paste/answerer.cpp b/examples/copy-paste/answerer.cpp
 index ed20017..191becb 100644
@@ -81,10 +83,10 @@ index ed20017..191becb 100644
  			break;
 diff --git a/examples/copy-paste/lan_host_smoke_test.cpp b/examples/copy-paste/lan_host_smoke_test.cpp
 new file mode 100644
-index 0000000..e908428
+index 00000000..bcf43180
 --- /dev/null
 +++ b/examples/copy-paste/lan_host_smoke_test.cpp
-@@ -0,0 +1,294 @@
+@@ -0,0 +1,313 @@
 +#include "rtc/rtc.hpp"
 +
 +#include <winsock2.h>
@@ -248,6 +250,25 @@ index 0000000..e908428
 +    std::cout << "[TCP] Waiting for Android on port "
 +              << kPort << "...\n";
 +
++    fd_set readSet;
++    FD_ZERO(&readSet);
++    FD_SET(server, &readSet);
++
++    timeval acceptTimeout{};
++    acceptTimeout.tv_sec = static_cast<long>(kTimeout.count());
++
++    const int selectResult = select(0, &readSet, nullptr, nullptr, &acceptTimeout);
++    if (selectResult <= 0) {
++        if (selectResult == 0) {
++            std::cerr << "ERROR: timed out waiting for TCP client connection.\n";
++        } else {
++            std::cerr << "ERROR: select failed. Error: " << WSAGetLastError() << "\n";
++        }
++        closesocket(server);
++        WSACleanup();
++        return 1;
++    }
++
 +    g_client = accept(server, nullptr, nullptr);
 +    closesocket(server);
 +
@@ -379,7 +400,6 @@ index 0000000..e908428
 +
 +    return success ? 0 : 1;
 +}
-\ No newline at end of file
 diff --git a/examples/copy-paste/local_smoke_test.cpp b/examples/copy-paste/local_smoke_test.cpp
 new file mode 100644
 index 0000000..e6270c8
@@ -594,10 +614,10 @@ index 7b8d32d..cdb2038 100644
  		}
 diff --git a/examples/copy-paste/process_smoke_test.cpp b/examples/copy-paste/process_smoke_test.cpp
 new file mode 100644
-index 0000000..b655cf1
+index 00000000..ada4a5fa
 --- /dev/null
 +++ b/examples/copy-paste/process_smoke_test.cpp
-@@ -0,0 +1,217 @@
+@@ -0,0 +1,225 @@
 +/*
 + * Two-process local libdatachannel smoke test.
 + * Signaling is exchanged through a temporary directory shared by two
@@ -657,22 +677,30 @@ index 0000000..b655cf1
 +}
 +
 +void relayCandidates(const fs::path &path, const std::shared_ptr<rtc::PeerConnection> &pc,
-+                     std::atomic_bool &stop) {
++                     std::atomic_bool &stop, std::atomic_bool &done) {
 +    std::size_t consumed = 0;
-+    while (!stop.load()) {
-+        std::ifstream input(path);
++    while (!stop.load() && !done.load()) {
++        std::ifstream input(path, std::ios::binary);
 +        std::string line;
 +        std::size_t index = 0;
++
 +        while (std::getline(input, line)) {
++            if (input.eof())
++                break;
++
 +            if (index++ < consumed || line.empty())
 +                continue;
++
 +            try {
 +                pc->addRemoteCandidate(line);
 +                std::cout << "[SIGNAL] Remote ICE candidate applied.\n";
 +            } catch (const std::exception &error) {
 +                std::cerr << "[SIGNAL ERROR] " << error.what() << '\n';
++                done = true;
++                return;
 +            }
 +        }
++
 +        consumed = index;
 +        std::this_thread::sleep_for(50ms);
 +    }
@@ -766,7 +794,7 @@ index 0000000..b655cf1
 +    while (!done.load() && std::chrono::steady_clock::now() < deadline) {
 +        if (!candidateThreadStarted && descriptionApplied.load()) {
 +            candidateThread = std::thread(relayCandidates, incomingCandidates, pc,
-+                                          std::ref(stopCandidates));
++                                          std::ref(stopCandidates), std::ref(done));
 +            candidateThreadStarted = true;
 +        }
 +
