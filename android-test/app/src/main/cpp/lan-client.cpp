@@ -4,7 +4,9 @@
 #include <android/log.h>
 
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netdb.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -28,6 +30,7 @@ namespace {
 constexpr uint16_t kPort = 39000;
 constexpr uint32_t kMaxFrameSize = 1024 * 1024;
 constexpr auto kTimeout = std::chrono::seconds(180);
+constexpr auto kConnectTimeout = std::chrono::seconds(10);
 
 int g_socket = -1;
 std::mutex g_sendMutex;
@@ -108,13 +111,16 @@ bool receiveExact(
     return true;
 }
 
-FrameReceiveResult receiveFrame(char& type, std::string& payload) {
+FrameReceiveResult receiveFrame(
+    char& type,
+    std::string& payload,
+    std::chrono::steady_clock::time_point deadline
+) {
     bool disconnected = false;
     char header[sizeof(uint32_t)]{};
 
     if (!receiveExact(
-            g_socket, header, sizeof(header),
-            std::chrono::steady_clock::now() + kTimeout, disconnected)) {
+            g_socket, header, sizeof(header), deadline, disconnected)) {
         return disconnected
             ? FrameReceiveResult::Disconnected
             : FrameReceiveResult::Timeout;
@@ -131,8 +137,7 @@ FrameReceiveResult receiveFrame(char& type, std::string& payload) {
     std::vector<char> body(length);
 
     if (!receiveExact(
-            g_socket, body.data(), body.size(),
-            std::chrono::steady_clock::now() + kTimeout, disconnected)) {
+            g_socket, body.data(), body.size(), deadline, disconnected)) {
         return disconnected
             ? FrameReceiveResult::Disconnected
             : FrameReceiveResult::Timeout;
@@ -161,6 +166,8 @@ int connectToHost(const std::string& host) {
     }
 
     int connectedSocket = -1;
+    const auto connectDeadline =
+        std::chrono::steady_clock::now() + kConnectTimeout;
 
     for (addrinfo* address = addresses;
          address != nullptr;
@@ -173,23 +180,68 @@ int connectToHost(const std::string& host) {
 
         if (candidate < 0) continue;
 
-        timeval timeout{};
-        timeout.tv_sec = 1;
-        setsockopt(
-            candidate, SOL_SOCKET, SO_RCVTIMEO,
-            &timeout, sizeof(timeout));
+        const int originalFlags = fcntl(candidate, F_GETFL, 0);
+        if (originalFlags < 0 ||
+            fcntl(candidate, F_SETFL, originalFlags | O_NONBLOCK) < 0) {
+            LAN_LOGW("Could not enable nonblocking connect: errno=%d", errno);
+            close(candidate);
+            continue;
+        }
 
-        if (connect(
-                candidate,
-                address->ai_addr,
-                address->ai_addrlen) == 0) {
+        int connectError = 0;
+        const int connectResult = connect(
+            candidate, address->ai_addr, address->ai_addrlen);
+
+        if (connectResult < 0) {
+            connectError = errno;
+            if (connectError == EINPROGRESS) {
+                while (std::chrono::steady_clock::now() < connectDeadline) {
+                    const auto remaining =
+                        std::chrono::duration_cast<std::chrono::milliseconds>(
+                            connectDeadline - std::chrono::steady_clock::now());
+                    const int waitMilliseconds =
+                        static_cast<int>(std::max<int64_t>(1, remaining.count()));
+
+                    pollfd descriptor{};
+                    descriptor.fd = candidate;
+                    descriptor.events = POLLOUT;
+
+                    const int pollResult = poll(&descriptor, 1, waitMilliseconds);
+                    if (pollResult < 0 && errno == EINTR) continue;
+                    if (pollResult <= 0) {
+                        connectError = pollResult == 0 ? ETIMEDOUT : errno;
+                        break;
+                    }
+
+                    socklen_t errorLength = sizeof(connectError);
+                    if (getsockopt(
+                            candidate, SOL_SOCKET, SO_ERROR,
+                            &connectError, &errorLength) < 0) {
+                        connectError = errno;
+                    }
+                    break;
+                }
+            }
+        }
+
+        if (connectError == 0 &&
+            fcntl(candidate, F_SETFL, originalFlags) == 0) {
+            timeval timeout{};
+            timeout.tv_sec = 1;
+            setsockopt(
+                candidate, SOL_SOCKET, SO_RCVTIMEO,
+                &timeout, sizeof(timeout));
             connectedSocket = candidate;
             LAN_LOGI("TCP connected: host=%s port=%u socket=%d", host.c_str(), kPort, candidate);
             break;
         }
 
-        LAN_LOGW("TCP connect attempt failed: host=%s errno=%d (%s)", host.c_str(), errno, strerror(errno));
+        if (connectError == 0) connectError = errno;
+        LAN_LOGW("TCP connect attempt failed: host=%s errno=%d (%s)",
+                 host.c_str(), connectError, strerror(connectError));
         close(candidate);
+
+        if (std::chrono::steady_clock::now() >= connectDeadline) break;
     }
 
     freeaddrinfo(addresses);
@@ -305,7 +357,7 @@ std::string runLanSmokeTest(const std::string& host) {
         char type = 0;
         std::string payload;
 
-        const FrameReceiveResult receiveResult = receiveFrame(type, payload);
+        const FrameReceiveResult receiveResult = receiveFrame(type, payload, deadline);
         if (receiveResult == FrameReceiveResult::Timeout) {
             continue;
         }
