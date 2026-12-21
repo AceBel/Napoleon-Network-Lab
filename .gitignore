@@ -74,3 +74,4 @@ Testing/
 # libdatachannel is a separately cloned, pinned dependency repository.
 # Keep its source checkout and local smoke-test work out of the parent repository.
 /third_party/libdatachannel/
+/third_party/openssl/*.tar.gz
