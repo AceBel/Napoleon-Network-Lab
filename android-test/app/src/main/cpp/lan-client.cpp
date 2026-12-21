@@ -35,7 +35,8 @@ std::mutex g_sendMutex;
 bool sendAll(int socket, const char* data, size_t size) {
     size_t sent = 0;
     while (sent < size) {
-        const ssize_t result = send(socket, data + sent, size - sent, 0);
+        const ssize_t result = send(socket, data + sent, size - sent, MSG_NOSIGNAL);
+        if (result < 0 && errno == EINTR) continue;
         if (result <= 0) return false;
         sent += static_cast<size_t>(result);
     }
@@ -64,11 +65,19 @@ bool sendFrame(char type, const std::string& payload) {
     return sent;
 }
 
+enum class FrameReceiveResult {
+    Received,
+    Timeout,
+    Disconnected,
+    Invalid
+};
+
 bool receiveExact(
     int socket,
     char* destination,
     size_t size,
-    std::chrono::steady_clock::time_point deadline
+    std::chrono::steady_clock::time_point deadline,
+    bool& disconnected
 ) {
     size_t received = 0;
 
@@ -83,44 +92,55 @@ bool receiveExact(
             continue;
         }
 
-        if (result == 0) return false;
+        if (result == 0) {
+            disconnected = true;
+            return false;
+        }
 
         if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
             continue;
         }
 
+        disconnected = true;
         return false;
     }
 
     return true;
 }
 
-bool receiveFrame(char& type, std::string& payload) {
+FrameReceiveResult receiveFrame(char& type, std::string& payload) {
+    bool disconnected = false;
     char header[sizeof(uint32_t)]{};
 
     if (!receiveExact(
             g_socket, header, sizeof(header),
-            std::chrono::steady_clock::now() + kTimeout)) {
-        return false;
+            std::chrono::steady_clock::now() + kTimeout, disconnected)) {
+        return disconnected
+            ? FrameReceiveResult::Disconnected
+            : FrameReceiveResult::Timeout;
     }
 
     uint32_t networkLength = 0;
     std::memcpy(&networkLength, header, sizeof(networkLength));
     const uint32_t length = ntohl(networkLength);
 
-    if (length == 0 || length > kMaxFrameSize) return false;
+    if (length == 0 || length > kMaxFrameSize) {
+        return FrameReceiveResult::Invalid;
+    }
 
     std::vector<char> body(length);
 
     if (!receiveExact(
             g_socket, body.data(), body.size(),
-            std::chrono::steady_clock::now() + kTimeout)) {
-        return false;
+            std::chrono::steady_clock::now() + kTimeout, disconnected)) {
+        return disconnected
+            ? FrameReceiveResult::Disconnected
+            : FrameReceiveResult::Timeout;
     }
 
     type = body[0];
     payload.assign(body.data() + 1, body.size() - 1);
-    return true;
+    return FrameReceiveResult::Received;
 }
 
 int connectToHost(const std::string& host) {
@@ -285,8 +305,17 @@ std::string runLanSmokeTest(const std::string& host) {
         char type = 0;
         std::string payload;
 
-        if (!receiveFrame(type, payload)) {
+        const FrameReceiveResult receiveResult = receiveFrame(type, payload);
+        if (receiveResult == FrameReceiveResult::Timeout) {
             continue;
+        }
+        if (receiveResult == FrameReceiveResult::Disconnected) {
+            setError("Windows host closed the TCP signaling connection.");
+            break;
+        }
+        if (receiveResult == FrameReceiveResult::Invalid) {
+            setError("Received an invalid TCP signaling frame.");
+            break;
         }
         LAN_LOGI("TCP receive frame: type=%c payload=%zu", type, payload.size());
 
