@@ -1,4 +1,4 @@
-param([string]$MsvcVersion = "2022")
+
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
@@ -39,12 +39,12 @@ foreach ($Tool in @("perl.exe", "nasm.exe", "curl.exe", "tar.exe")) {
 $VsWhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
 if (-not (Test-Path $VsWhere)) { throw "vswhere.exe not found: $VsWhere" }
 $VsResult = Invoke-NativeCommand -FilePath $VsWhere -Arguments @(
-    "-latest", "-products", "*", "-version", "[$MsvcVersion.0,$([int]$MsvcVersion + 1).0)",
+    "-latest", "-products", "*", "-version", "[17.0,18.0)",
     "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"
 ) -CaptureOutput
-if ($VsResult.ExitCode -ne 0) { throw "Could not locate Visual Studio $MsvcVersion C++ tools." }
+if ($VsResult.ExitCode -ne 0) { throw "Could not locate Visual Studio 2022 C++ tools." }
 $VsPath = @($VsResult.Output | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -First 1)
-if ($VsPath.Count -eq 0) { throw "Visual Studio $MsvcVersion C++ tools were not found." }
+if ($VsPath.Count -eq 0) { throw "Visual Studio 2022 C++ tools were not found." }
 $VcVars = Join-Path $VsPath[0] "VC\Auxiliary\Build\vcvars64.bat"
 if (-not (Test-Path $VcVars)) { throw "vcvars64.bat not found: $VcVars" }
 
