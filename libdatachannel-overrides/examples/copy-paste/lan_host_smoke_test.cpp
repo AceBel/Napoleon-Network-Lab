@@ -188,7 +188,6 @@ int main() {
                sizeof(receiveTimeoutMs));
 
     auto pc = std::make_shared<rtc::PeerConnection>();
-    auto dc = pc->createDataChannel("lan-smoke-test");
 
     std::atomic<bool> answerReceived{false};
     std::atomic<bool> pongReceived{false};
@@ -233,6 +232,7 @@ int main() {
         }
     });
 
+    auto dc = pc->createDataChannel("lan-smoke-test");
     dc->onOpen([&]() {
         std::cout << "[DATA] DataChannel open. Sending ping.\n";
         if (!dc->send("ping-from-host")) {

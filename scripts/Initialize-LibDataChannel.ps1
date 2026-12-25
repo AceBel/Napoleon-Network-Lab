@@ -14,7 +14,7 @@ $SubmoduleUrl = "https://github.com/paullouisageneau/libdatachannel.git"
 $ExpectedFileHashes = [ordered]@{
     "CMakeLists.txt"          = "32ABFEA87D48DD083677D03A752B1555E8F868EAD393E78092F79FF1D7FD9021"
     "answerer.cpp"            = "6183B673AFF8FC436E14B0F8EFB52B84EC951A27AAC3C724EB79691EA3043139"
-    "lan_host_smoke_test.cpp" = "161DFE39AC86707246E0814B72D63D78791930D723283A7CE11AA06624715DBA"
+    "lan_host_smoke_test.cpp" = "F2D5B163AE35B4F87B3EBEA42D30E07091D112F7773906DF297FD1134E4CA5DC"
     "local_smoke_test.cpp"    = "A92A0ED226F5EA9FC59DDCD98A5C2811D0F69CE8AB130F49EA2E30EC7494ADCC"
     "offerer.cpp"             = "7316D3D97CFEC7DFA5F6D6F347348A1EC2D89CDDC5C46CD462BBFDCFD9BEF2C8"
     "process_smoke_test.cpp"  = "F6554FC7117D64C4F5B671F8368255E844EB97C44F14E8999DBE0812B2AF4E31"
@@ -183,7 +183,16 @@ foreach ($name in $ExpectedFileHashes.Keys) {
         continue
     }
 
-    if ($name -eq "lan_host_smoke_test.cpp" -or $name -eq "local_smoke_test.cpp" -or $name -eq "process_smoke_test.cpp") {
+    if ($name -eq "lan_host_smoke_test.cpp") {
+        if ($destinationHash -eq "161DFE39AC86707246E0814B72D63D78791930D723283A7CE11AA06624715DBA") {
+            Write-Host "[UPDATE] Recognized previous managed lan_host_smoke_test.cpp; scheduling canonical update."
+            $copyPlan += $name
+            continue
+        }
+        throw "A managed lan_host_smoke_test.cpp has unexpected content; refusing to overwrite: $destinationFile"
+    }
+
+    if ($name -eq "local_smoke_test.cpp" -or $name -eq "process_smoke_test.cpp") {
         throw "A new managed destination file exists with unexpected content; refusing to overwrite: $destinationFile"
     }
 
