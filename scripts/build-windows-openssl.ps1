@@ -49,7 +49,7 @@ $VcVars = Join-Path $VsPath[0] "VC\Auxiliary\Build\vcvars64.bat"
 if (-not (Test-Path $VcVars)) { throw "vcvars64.bat not found: $VcVars" }
 
 $Environment = Invoke-NativeCommand -FilePath $env:ComSpec -Arguments @(
-    "/d", "/s", "/c", ('call "' + $VcVars + '" && set')
+    "/d", "/c", ('call "' + $VcVars + '" && set')
 ) -CaptureOutput
 if ($Environment.ExitCode -ne 0) { throw "Visual Studio x64 environment initialization failed." }
 foreach ($Entry in $Environment.Output) {
