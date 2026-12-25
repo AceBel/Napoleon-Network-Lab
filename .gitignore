@@ -67,8 +67,9 @@ vcpkg_installed/
 Testing/
 .cache/
 
-# Android native build outputs
+# Native build outputs
 /artifacts/android/
+/artifacts/windows/
 /third_party/build/
 
 # libdatachannel is a separately cloned, pinned dependency repository.
