@@ -5,8 +5,10 @@ set -euo pipefail
 : "${ANDROID_OPENSSL_WORK:?ANDROID_OPENSSL_WORK must point to an isolated OpenSSL work directory}"
 : "${ANDROID_OPENSSL_PREFIX:?ANDROID_OPENSSL_PREFIX must point to the Android OpenSSL install prefix}"
 
-OPENSSL_VERSION="3.5.10"
-OPENSSL_TAG="openssl-3.5.10"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# The properties file uses shell-compatible KEY=value assignments.
+source "$SCRIPT_DIR/openssl-source.properties"
+
 ANDROID_API_LEVEL="${ANDROID_API_LEVEL:-23}"
 JOBS="${ANDROID_BUILD_JOBS:-2}"
 
@@ -35,22 +37,21 @@ fi
 export ANDROID_NDK_ROOT="$NDK_ROOT"
 export PATH="$TOOLCHAIN_BIN:$PATH"
 
-ARCHIVE="$WORK_ROOT/downloads/openssl-$OPENSSL_VERSION.tar.gz"
+ARCHIVE="$WORK_ROOT/downloads/$OPENSSL_ARCHIVE_NAME"
 SOURCE_DIR="$WORK_ROOT/src/openssl-$OPENSSL_VERSION"
 mkdir -p "$WORK_ROOT/downloads" "$WORK_ROOT/src" "$PREFIX"
 
 if [[ ! -f "$ARCHIVE" ]]; then
     echo "[OpenSSL 1/4] Downloading official OpenSSL $OPENSSL_VERSION release archive..."
-    curl --fail --location --retry 3 "https://github.com/openssl/openssl/releases/download/$OPENSSL_TAG/openssl-$OPENSSL_VERSION.tar.gz" --output "$ARCHIVE"
+    curl --fail --location --retry 3 "$OPENSSL_ARCHIVE_URL" --output "$ARCHIVE"
 else
     echo "[OpenSSL 1/4] Reusing downloaded source archive: $ARCHIVE"
 fi
 
-EXPECTED_SHA256="809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
 ACTUAL_SHA256="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
-if [[ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]]; then
+if [[ "$ACTUAL_SHA256" != "$OPENSSL_ARCHIVE_SHA256" ]]; then
     echo "ERROR: OpenSSL source archive SHA-256 mismatch." >&2
-    echo "Expected: $EXPECTED_SHA256" >&2
+    echo "Expected: $OPENSSL_ARCHIVE_SHA256" >&2
     echo "Actual:   $ACTUAL_SHA256" >&2
     exit 1
 fi
