@@ -182,7 +182,7 @@ switch ($Target) {
         $PosixPrefix = & $Convert $Prefix
         $PosixNdk = & $Convert $NdkRoot
         $PosixToolchain = & $Convert $ToolchainBin
-        $BashCommand = 'export ANDROID_NDK_ROOT="' + $PosixNdk + '"; export PATH="' + $PosixToolchain + ':/usr/bin:$PATH"; cd "' + $PosixSource + '" && ./Configure android-arm64 no-shared no-tests no-module "--prefix=' + $PosixPrefix + '" "--openssldir=' + $PosixPrefix + '/ssl" && make -j' + $BuildJobs + ' && make install_sw'
+        $BashCommand = 'export ANDROID_NDK_ROOT="' + $PosixNdk + '"; export PATH="' + $PosixToolchain + ':/usr/bin:$PATH"; cd "' + $PosixSource + '" && ./Configure android-arm64 "-D__ANDROID_API__=' + $AndroidApiLevel + '" no-shared no-tests no-module "--prefix=' + $PosixPrefix + '" "--openssldir=' + $PosixPrefix + '/ssl" && make -j' + $BuildJobs + ' && make install_sw'
 
         Write-Host "Building OpenSSL $OpenSslVersion for Android arm64 (API $AndroidApiLevel)..."
         $BuildResult = Invoke-NativeCommand -FilePath $Bash -Arguments @("--login", "-c", $BashCommand)
