@@ -63,12 +63,14 @@ vcpkg_installed/
 # debug information files
 *.dwo
 
-# test output & cache
+# Test output & cache
 Testing/
 .cache/
+.gradle/
+.cxx/
 
-# Android native build outputs
-/artifacts/android/
+# Native build and install outputs
+/artifacts/
 /third_party/build/
 
 # libdatachannel is a separately cloned, pinned dependency repository.

@@ -1,47 +1,27 @@
-param(
-    [string]$BuildDirectory = ""
-)
-
+param([string]$BuildDirectory = "")
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "Invoke-NativeCommand.ps1")
-
-$RepositoryRoot = Split-Path -Parent $PSScriptRoot
-$SourceDirectory = Join-Path $RepositoryRoot "third_party\libdatachannel"
-
+. (Join-Path $PSScriptRoot "Initialize-MsvcEnvironment.ps1")
+$RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 if ([string]::IsNullOrWhiteSpace($BuildDirectory)) {
-    $BuildDirectory = Join-Path $SourceDirectory "build-poc"
+    $BuildDirectory = Join-Path $RepositoryRoot "third_party\build\libdatachannel-windows-x64"
 }
-$BuildDirectory = [System.IO.Path]::GetFullPath($BuildDirectory)
-
-& (Join-Path $PSScriptRoot "Initialize-LibDataChannel.ps1") `
-    -RepositoryRoot $RepositoryRoot
-
-$CMakeCommand = Get-Command cmake -ErrorAction SilentlyContinue
-if ($CMakeCommand) {
-    $CMake = $CMakeCommand.Source
+$BuildDirectory = [IO.Path]::GetFullPath($BuildDirectory)
+& (Join-Path $PSScriptRoot "Initialize-LibDataChannel.ps1") -RepositoryRoot $RepositoryRoot
+foreach ($Tool in @("cmake", "ninja")) {
+    if (-not (Get-Command $Tool -ErrorAction SilentlyContinue)) { throw "Required command not found: $Tool" }
 }
-if (-not $CMakeCommand) {
-    $VisualStudioCMake = "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
-    if (-not (Test-Path $VisualStudioCMake)) {
-        throw "CMake was not found on PATH or at the Visual Studio 2022 Community installation path."
-    }
-    $CMake = $VisualStudioCMake
+Initialize-MsvcEnvironment
+$CMakeCache = Join-Path $BuildDirectory "CMakeCache.txt"
+if (-not (Test-Path -LiteralPath $CMakeCache)) {
+    throw "Windows POC build directory is not configured. Run build-windows-poc.ps1 first."
 }
-
-Write-Host "[1/2] Building the Windows LAN host smoke-test target..."
-$BuildArguments = @("--build", $BuildDirectory, "--config", "Release", "--target", "datachannel-lan-host-smoke-test", "--parallel")
-$BuildResult = Invoke-NativeCommand -FilePath $CMake -Arguments $BuildArguments
-if ($BuildResult.ExitCode -ne 0) {
-    throw "Building datachannel-lan-host-smoke-test failed."
-}
-
-$Executable = Get-ChildItem -Path $BuildDirectory -Filter "datachannel-lan-host-smoke-test.exe" -File -Recurse |
-    Select-Object -First 1
-
-if (-not $Executable) {
-    throw "The LAN host executable was not found under $BuildDirectory."
-}
-
-Write-Host "[2/2] Build completed. The executable was not started because it waits for an Android TCP client."
-Write-Host "Executable: $($Executable.FullName)"
+$CacheText = Get-Content -LiteralPath $CMakeCache -Raw
+if ($CacheText -notmatch 'CMAKE_GENERATOR:INTERNAL=Ninja') { throw "The selected build directory is not configured with Ninja." }
+$BuildResult = Invoke-NativeCommand -FilePath "cmake" -Arguments @("--build", $BuildDirectory, "--config", "Release", "--target", "datachannel-lan-host-smoke-test", "--parallel")
+if ($BuildResult.ExitCode -ne 0) { throw "Building datachannel-lan-host-smoke-test failed." }
+$Executable = Get-ChildItem -Path $BuildDirectory -Filter "datachannel-lan-host-smoke-test.exe" -File -Recurse | Select-Object -First 1
+if (-not $Executable) { throw "LAN host executable not found under $BuildDirectory." }
 Write-Host "LAN host build: PASS"
+Write-Host "Executable: $($Executable.FullName)"
+Write-Host "The executable was not started."
