@@ -4,9 +4,13 @@ A standalone research and validation repository for evaluating networking option
 
 ## Goals
 
-Validate a host-authoritative multiplayer architecture: one player hosts the session and up to four other players connect as clients. The target is cross-platform play between Windows and Android without mandatory paid infrastructure.
+Implement Windows-hosted, host-authoritative multiplayer: the Windows app is the only host and up to four Windows/Android clients connect to it. Windows and Android are both supported as clients.
 
-The beta must not depend on external signaling, STUN, or TURN services. Users exchange connection setup data directly (QR, text, or file). Cross-network reachability is not guaranteed without a usable direct network path.
+The product requirement is strict no-external-server operation: no hosted signaling, STUN, TURN, relay, room directory, matchmaking, or IP-reflection service. Users exchange per-client connection setup data directly (QR, text, or file). Cross-network reachability is not guaranteed without a usable direct network path.
+
+## Canonical architecture document
+
+The current product decisions, Windows-only host role, direct connection model, local network diagnostics, security requirements, implementation phases, and acceptance criteria are defined in [docs/INTERNET_MULTIPLAYER_DESIGN.md](docs/INTERNET_MULTIPLAYER_DESIGN.md). That document supersedes earlier invitation/signaling assumptions in historical research notes.
 
 ## Agreed network architecture
 
@@ -14,7 +18,8 @@ The beta must not depend on external signaling, STUN, or TURN services. Users ex
 - Clients communicate only with the host. Client-to-client connections and messaging are not part of the design.
 - The host application is authoritative for the shared game state. It validates client actions, applies them through its game Core, and distributes the resulting information.
 - Each application keeps its own game Core. The networking layer transports only the information needed by those Cores; it does not implement Napoleon rules, CPU strategy, or game progression.
-- A host-side PeerConnection is maintained for each connected client; the host manages up to four connections and each client manages one.
+- The Windows host maintains one PeerConnection for each connected client (up to four); each client maintains one connection to the host.
+- Only the Windows application may host; Android is client-only.
 - Send private information, such as a player's hand, only to the intended recipient.
 - If the host disconnects or terminates, the current game ends. Host migration and mid-game recovery are out of scope for the initial version.
 - Support one host and up to four clients (five players total).
@@ -26,8 +31,8 @@ The beta must not depend on external signaling, STUN, or TURN services. Users ex
 - C++17 WebRTC Data Channels with Windows and Android support, ICE/STUN/TURN, and DTLS.
 - The first experiment will validate libdatachannel alone; yojimbo is not planned for the initial proof of concept.
 - The library does not provide Napoleon-specific room/player management or a hosted signaling/rendezvous service.
-- Room lifecycle, seats, admission, and authoritative game state remain inside the host application. An external service, if used, only relays connection bootstrap/signaling and optionally TURN traffic.
-- TURN relay may be required for some network combinations; free quotas are limited and must be verified before relying on them.
+- Room lifecycle, seats, admission, and authoritative game state remain inside the Windows host application.
+- The product configuration must not use external signaling, STUN, TURN, or relay services. Direct connectivity is limited by the users' IPv4/IPv6, NAT, and firewall configuration.
 - Detailed findings: [docs/LIBDATACHANNEL_RESEARCH.md](docs/LIBDATACHANNEL_RESEARCH.md).
 - Invitation and host-owned room design: [docs/INVITATION_AND_ROOM_DESIGN.md](docs/INVITATION_AND_ROOM_DESIGN.md).
 - Signaling-only infrastructure candidates: [docs/SIGNALING_AND_FREE_INFRASTRUCTURE_RESEARCH.md](docs/SIGNALING_AND_FREE_INFRASTRUCTURE_RESEARCH.md).
@@ -52,9 +57,9 @@ The beta must not depend on external signaling, STUN, or TURN services. Users ex
 1. Pin an upstream release/commit and record dependency revisions and license notices.
 2. Build a minimal Windows x64 DataChannel echo pair using two processes.
 3. Validate one host with multiple independent client connections; confirm there is no client-to-client traffic.
-4. Build the Android client with the Android NDK/JNI and test Windows-host/Android-client interoperability, then test the reverse host direction.
+4. Build the Android client with the Android NDK/JNI and test Windows-host/Android-client interoperability. Android hosting is not supported.
 5. Exercise a five-player session, including client disconnects and host termination.
-6. Test internet connectivity across different networks, including ICE candidate exchange and cases where a TURN relay is needed.
+6. Test internet connectivity across different networks using direct candidates only; record network combinations that cannot connect without external services.
 7. Review authentication, private-state delivery, malformed messages, duplicate actions, and event ordering.
 8. Record build steps, test environments, results, limitations, and licensing before production integration.
 
@@ -75,4 +80,4 @@ Keep this experiment isolated until the approach is demonstrated to work on both
 
 ## Status
 
-Architecture direction agreed. The pinned libdatachannel proof of concept has passed a Windows-host/Android-client same-LAN DataChannel ping/pong test (2026-12-21). This validates transport interoperability in that direction and environment only. No library has been approved for production, and no Napoleon game messages or end-to-end multiplayer session have been validated.
+The Windows-only host / Windows-and-Android client architecture and strict no-external-server requirement are defined in docs/INTERNET_MULTIPLAYER_DESIGN.md. The pinned libdatachannel proof of concept has passed a Windows-host/Android-client same-LAN DataChannel ping/pong test (2026-12-21). This validates transport interoperability in that direction and environment only. No library has been approved for production, and no Napoleon game messages or end-to-end multiplayer session have been validated.
