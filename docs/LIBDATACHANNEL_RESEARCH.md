@@ -1,5 +1,7 @@
 # libdatachannel Research
 
+> Architecture note (2026-12-25): this is historical library research. The current product design permits Windows hosting only and Windows/Android clients; Android hosting and any external signaling/STUN/TURN/relay service are out of scope. See [INTERNET_MULTIPLAYER_DESIGN.md](INTERNET_MULTIPLAYER_DESIGN.md) for the current requirements.
+
 Research date: 2026-12-20
 Status: desk research; no build or runtime test has been performed in this repository.
 

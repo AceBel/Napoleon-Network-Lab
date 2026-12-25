@@ -1,16 +1,12 @@
 param(
-    [string]$ThirdPartyDirectory = (Join-Path $PSScriptRoot "..\third_party"),
     [string]$BuildDirectory = ""
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "Invoke-NativeCommand.ps1")
 
-$RepositoryUrl = "https://github.com/paullouisageneau/libdatachannel.git"
-$PinnedTag = "v0.25.0"
-$PinnedCommit = "af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc"
-
-$ThirdPartyDirectory = [System.IO.Path]::GetFullPath($ThirdPartyDirectory)
-$SourceDirectory = Join-Path $ThirdPartyDirectory "libdatachannel"
+$RepositoryRoot = Split-Path -Parent $PSScriptRoot
+$SourceDirectory = Join-Path $RepositoryRoot "third_party\libdatachannel"
 
 if ([string]::IsNullOrWhiteSpace($BuildDirectory)) {
     $BuildDirectory = Join-Path $SourceDirectory "build-poc"
@@ -23,44 +19,18 @@ foreach ($tool in @("git", "cmake")) {
     }
 }
 
-New-Item -ItemType Directory -Force -Path $ThirdPartyDirectory | Out-Null
+& (Join-Path $PSScriptRoot "Initialize-LibDataChannel.ps1") `
+    -RepositoryRoot $RepositoryRoot
 
-if (-not (Test-Path (Join-Path $SourceDirectory ".git"))) {
-    if (Test-Path $SourceDirectory) {
-        throw "Source path exists but is not a Git repository: $SourceDirectory"
-    }
-
-    git clone --branch $PinnedTag --depth 1 $RepositoryUrl $SourceDirectory
-    if ($LASTEXITCODE -ne 0) {
-        throw "Failed to clone libdatachannel $PinnedTag."
-    }
-}
-
-$actualCommit = (git -C $SourceDirectory rev-parse HEAD).Trim()
-if ($LASTEXITCODE -ne 0) {
-    throw "Could not read the libdatachannel checkout revision."
-}
-if ($actualCommit -ne $PinnedCommit) {
-    throw "Unexpected libdatachannel revision. Expected $PinnedCommit but found $actualCommit. Refusing to build."
-}
-
-git -C $SourceDirectory submodule update --init --recursive --depth 1
-if ($LASTEXITCODE -ne 0) {
-    throw "Failed to initialize libdatachannel submodules."
-}
-
-cmake -S $SourceDirectory -B $BuildDirectory `
-    -DNO_MEDIA=ON `
-    -DNO_WEBSOCKET=ON `
-    -DNO_TESTS=ON `
-    -DNO_EXAMPLES=OFF `
-    -DCMAKE_BUILD_TYPE=Release
-if ($LASTEXITCODE -ne 0) {
+$ConfigureArguments = @("-S", $SourceDirectory, "-B", $BuildDirectory, "-DNO_MEDIA=ON", "-DNO_WEBSOCKET=ON", "-DNO_TESTS=ON", "-DNO_EXAMPLES=OFF", "-DCMAKE_BUILD_TYPE=Release")
+$ConfigureResult = Invoke-NativeCommand -FilePath "cmake" -Arguments $ConfigureArguments
+if ($ConfigureResult.ExitCode -ne 0) {
     throw "CMake configuration failed."
 }
 
-cmake --build $BuildDirectory --config Release --target datachannel-copy-paste-offerer datachannel-copy-paste-answerer --parallel
-if ($LASTEXITCODE -ne 0) {
+$BuildArguments = @("--build", $BuildDirectory, "--config", "Release", "--target", "datachannel-copy-paste-offerer", "datachannel-copy-paste-answerer", "--parallel")
+$BuildResult = Invoke-NativeCommand -FilePath "cmake" -Arguments $BuildArguments
+if ($BuildResult.ExitCode -ne 0) {
     throw "Building the copy/paste offerer and answerer failed."
 }
 
