@@ -1,5 +1,7 @@
 # Proof-of-Concept Validation Plan
 
+> Current-scope note (2026-12-25): the product architecture now permits Windows hosting only. The historical Stage C reverse-host test (Android host -> Windows client) is obsolete and must not be treated as a required validation task. See [INTERNET_MULTIPLAYER_DESIGN.md](INTERNET_MULTIPLAYER_DESIGN.md).
+
 Date: 2026-12-21
 Status: Stage A Windows local-process transport test PASS (user-run 2026-12-20); Stage B Windows-host/Android-client same-LAN transport test PASS (user-run 2026-12-21); Stage C reverse host direction NOT TESTED; cross-network reachability NOT TESTED.
 
@@ -61,9 +63,9 @@ The device inspection completed on 2026-12-20: Google Pixel 6a, Android 17/API 3
 
 If a future direct connection across different networks fails, capture ICE gathering results and candidate types. Without STUN/TURN, such a failure is an expected possible outcome, not automatically a libdatachannel defect.
 
-### Stage C — Android host with Windows client
+### Stage C — Android host with Windows client (obsolete)
 
-Repeat the same protocol with Android creating the offer and Windows creating the answer. This checks that the bootstrap format and adapter are platform-neutral in both directions.
+**Out of current product scope as of 2026-12-25.** Android is client-only; do not implement or run reverse-host validation as an acceptance requirement. Validate Windows host -> Android client instead.
 
 ### Stage D — Multiple clients
 
