@@ -109,13 +109,16 @@ Use three result states: PASS, FAIL, and NOT TESTED. Do not treat NOT TESTED as 
 
 ## 5. Immediate next actions
 
-1. **Next: Stage C — Android host with Windows client.** Reverse the roles and validate Offer/Answer, ICE, DataChannel establishment, and bidirectional ping/pong. Keep the same no-external-service constraint.
-2. Run the standalone pinned Android OpenSSL/libdatachannel cross-build recipe in [ANDROID_NATIVE_BUILD.md](ANDROID_NATIVE_BUILD.md) and record its result. This recipe has not yet been executed; do not confuse it with the Android test APK build/install, which succeeded for the LAN test.
-3. After both host directions pass, define and validate the versioned application-message envelope independently of the transport. Keep game rules and progression in the game Core; the network layer must not implement Napoleon rules.
-4. Expand to multiple clients only after the one-client path is stable, then test one host plus four clients and verify no client-to-client messaging.
+The current implementation sequence is governed by [INTERNET_MULTIPLAYER_DESIGN.md](INTERNET_MULTIPLAYER_DESIGN.md), especially its Phase 0 through Phase 6 plan. The historical reverse-host Stage C below is obsolete and is not an acceptance task.
+
+1. Complete Phase 0: audit the PR #2 integrated baseline, confirm the Windows-only host / Windows-and-Android client boundary, and classify reusable PoC code versus production work.
+2. Resolve the direct-connect technical gates without external services: IPv6 host-candidate handling, manually configured IPv4 port-forward candidates where feasible, and versioned Offer/Answer payload size and exchange format.
+3. Run the standalone pinned Android OpenSSL/libdatachannel cross-build recipe in [ANDROID_NATIVE_BUILD.md](ANDROID_NATIVE_BUILD.md) and record its result. This remains NOT TESTED; it is separate from the successful Android test APK build/install.
+4. After Phase 0 decisions are recorded, implement Phase 1: one Windows host managing independent PeerConnections for up to four clients. Keep game rules and progression in the game Core.
+5. Continue with the current design's Phase 2 through Phase 6. Do not implement Android hosting, reverse-host tests, or external signaling/STUN/TURN services.
 
 ## 6. Current limitations
 
-The Windows-host/Android-client same-LAN transport path has passed once. The reverse host direction, separate-network connectivity, multi-client topology, standalone Android cross-build recipe, game-protocol messages, authentication, private-state routing, and end-to-end Napoleon gameplay remain NOT TESTED.
+The Windows-host/Android-client same-LAN transport path has passed once. Multi-client topology, separate-network connectivity, IPv6 direct-connect validation, the standalone Android cross-build recipe, versioned production Offer/Answer payloads, game-protocol integration, authentication/admission integration, private-state routing over the real transport, and end-to-end Napoleon gameplay remain NOT TESTED.
 
-A direct cross-network test may fail because the beta intentionally has no STUN/TURN service. Record the result and distinguish network reachability limitations from library/build defects.
+The Android-host/Windows-client reverse direction is obsolete because Android is client-only. A direct cross-network test may fail because the beta intentionally has no STUN/TURN service. Record the result and distinguish network reachability limitations from library/build defects.
